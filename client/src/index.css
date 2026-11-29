@@ -195,5 +195,5 @@ p, dd { text-wrap: pretty; }
 .sky-city-title { overflow-wrap: normal; word-break: keep-all; }
 @keyframes sky-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sky-rise { from { opacity: 0; transform: translateY(36px); } to { opacity: 1; transform: translateY(0); } }
-@media (max-width: 767px) { .sky-city-name { font-size: 13px; } .sky-city-count { font-size: 12px; } .sky-city-label { padding: 5px 8px; gap: 6px; } }
+@media (max-width: 767px) { .sky-city-name { font-size: 13px; } .sky-city-label { min-height: 36px; align-items: center; padding: 0 10px; } .sky-city-close { padding-top: 48px; } .sky-city-poster { width: 42vw; max-width: 180px; } }
 @media (prefers-reduced-motion: reduce) { .sky-city-cloud, .sky-city-close, .sky-city-poster { animation: none; } }

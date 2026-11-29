@@ -27,7 +27,7 @@ const lerp = (a, b, t) => a + (b - a) * t
 function overview(t, mouse, still, mobile) {
   if (mobile) {
     // 모바일: 사진을 90도 돌려 세로로 세우고, 거의 바로 위에서 내려다본다
-    return { cx: GW * 0.5, cy: GH * 0.5, tilt: 20, head: 90, zoom: 0.245 }
+    return { cx: GW * 0.5, cy: GH * 0.5, tilt: 16, head: 90, zoom: 0.26 }
   }
   // 지도는 움직이지 않는다
   return { cx: GW * 0.53, cy: GH * 0.56, tilt: 50, head: 0, zoom: 0.5 }
@@ -103,6 +103,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
   const halos = useRef([])
   const ground = useRef(null)
   const litCache = useRef(new Map())
+  useEffect(() => { litCache.current = new Map() }, [mobile])
   const photo = useRef(null)
   const labels = useRef([])
   const spots = useMemo(
@@ -166,7 +167,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
     const cv = ground.current
     const img = photo.current
     if (!cv || !img || !img.complete) return
-    const S = 0.75 // 캔버스 해상도(땅 CSS 크기 대비)
+    const S = mobile ? 0.5 : 0.75 // 캔버스 해상도(땅 CSS 크기 대비). 모바일은 가볍게
     const w = Math.round(GW * S)
     const h = Math.round(GH * S)
     if (cv.width !== w) { cv.width = w; cv.height = h }
@@ -197,7 +198,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
     })
     ctx.globalAlpha = 1
     ctx.globalCompositeOperation = 'source-over'
-  }, [spots, hover, selIndex])
+  }, [spots, hover, selIndex, mobile])
   useEffect(() => {
     if (!photo.current) {
       const img = new Image()
@@ -288,7 +289,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
   return (
     <div
       ref={wrap}
-      className={`sky-city relative w-full select-none overflow-hidden ${mobile ? 'h-[calc(100svh-var(--top-bar)-96px)] min-h-[520px]' : 'h-[calc(100svh-var(--top-bar)-120px)] min-h-[560px]'}`}
+      className={`sky-city relative w-full select-none overflow-hidden ${mobile ? 'h-[calc(100svh-var(--top-bar)-64px)] min-h-[560px]' : 'h-[calc(100svh-var(--top-bar)-120px)] min-h-[560px]'}`}
       onPointerMove={onMove}
       onPointerLeave={() => { st.current.mouse = { x: 0, y: 0 } }}
       onClick={e => { if (e.target === e.currentTarget && !over) onSelect(null) }}
@@ -301,7 +302,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
             <span key={`a${s.subject.id}`} ref={el => { halos.current[i] = el }} aria-hidden="true" className="sky-city-anchor" style={{ left: s.x, top: s.y - s.R * 0.7 }} />
           ))}
           {/* 구름: 땅보다 위(카메라 쪽)에 떠 있다 */}
-          {clouds.map(c => (
+          {(mobile ? clouds.slice(0, 5) : clouds).map(c => (
             <img
               key={c.i}
               src="/earth/cloud-soft.webp"
@@ -331,7 +332,6 @@ export default function SkyCity({ groups, selected, onSelect }) {
             className={`sky-city-label ${hover === i || selIndex === i ? 'is-on' : ''} ${selIndex >= 0 && selIndex !== i ? 'is-dim' : ''}`}
           >
             <span className="sky-city-name">{s.subject.name}</span>
-            <span className="sky-city-count">작품 {s.works.length}</span>
           </button>
         ))}
       </div>
@@ -343,7 +343,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
               <ArrowLeft size={16} aria-hidden="true" /> 전체 보기
             </button>
             <h2 className="t-heading text-paper">
-              {focus.subject.name} <span className="t-num text-paper/70">{focus.works.length}</span>
+              {focus.subject.name}
             </h2>
           </div>
           <ul className="no-scrollbar flex snap-x gap-s4 overflow-x-auto px-page pb-s2 pt-s2" style={{ scrollPaddingInline: "var(--page-x)" }} aria-label={`${focus.subject.name} 작품`}>
@@ -360,7 +360,6 @@ export default function SkyCity({ groups, selected, onSelect }) {
           </ul>
         </div>
       )}
-      <p className="sky-city-credit t-label pointer-events-none absolute bottom-s3 right-page text-paper/55">사진: NASA, ISS064-E-40609 (2021. 3. 2. 서울)</p>
     </div>
   )
 }
