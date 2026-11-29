@@ -50,6 +50,39 @@ function blend(a, b, k, dir) {
   }
 }
 
+// 지역 불빛: 사진의 밝기를 투명도로 바꾸고 사이트 별빛 금색으로 칠한다. 아주 밝은 곳은 흰빛, 가장자리는 서서히 사라진다
+function makeLit(img, cx, cy, R, w, h) {
+  const d = Math.ceil(R * 2)
+  const core = document.createElement('canvas')
+  core.width = d
+  core.height = d
+  const c = core.getContext('2d', { willReadFrequently: true })
+  c.drawImage(img, ((cx - R) / w) * img.naturalWidth, ((cy - R) / h) * img.naturalHeight, (d / w) * img.naturalWidth, (d / h) * img.naturalHeight, 0, 0, d, d)
+  const data = c.getImageData(0, 0, d, d)
+  const p = data.data
+  for (let y = 0; y < d; y++) {
+    for (let x = 0; x < d; x++) {
+      const k = (y * d + x) * 4
+      const r = Math.hypot(x - R, y - R) / R
+      const fall = r >= 1 ? 0 : Math.pow(1 - r * r, 1.4)
+      const L = (0.3 * p[k] + 0.55 * p[k + 1] + 0.15 * p[k + 2]) / 255
+      const a = Math.min(1, Math.max(0, (L - 0.2) / 0.55)) * fall
+      const hot = Math.min(1, Math.max(0, (L - 0.82) / 0.18))
+      p[k] = 255
+      p[k + 1] = 214 + 30 * hot
+      p[k + 2] = 140 + 90 * hot
+      p[k + 3] = Math.round(a * 255)
+    }
+  }
+  c.putImageData(data, 0, 0)
+  const q = Math.max(8, Math.round(d / 9))
+  const glow = document.createElement('canvas')
+  glow.width = q
+  glow.height = q
+  glow.getContext('2d').drawImage(core, 0, 0, q, q)
+  return { core, glow, d }
+}
+
 function useMobile() {
   const q = '(max-width: 767px)'
   const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
@@ -69,6 +102,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
   const stage = useRef(null)
   const halos = useRef([])
   const ground = useRef(null)
+  const litCache = useRef(new Map())
   const photo = useRef(null)
   const labels = useRef([])
   const spots = useMemo(
@@ -139,37 +173,27 @@ export default function SkyCity({ groups, selected, onSelect }) {
     const ctx = cv.getContext('2d')
     ctx.globalCompositeOperation = 'source-over'
     ctx.globalAlpha = 1
+    // 바탕: 도시 결은 희미하게 남기고 사이트 밤하늘 보라(53, 58, 127)로 덮는다
     ctx.drawImage(img, 0, 0, w, h)
-    ctx.fillStyle = 'rgba(8, 11, 34, 0.86)'
+    ctx.fillStyle = 'rgba(46, 50, 116, 0.84)'
     ctx.fillRect(0, 0, w, h)
-    const tmp = document.createElement('canvas')
-    const tctx = tmp.getContext('2d')
     spots.forEach((sp, i) => {
-      const boost = hover === i || selIndex === i ? 1 : selIndex >= 0 ? 0.35 : 0.78
-      const R = sp.R * S * (hover === i || selIndex === i ? 1.18 : 1)
-      const cx = sp.x * S
-      const cy = sp.y * S
-      const d = Math.ceil(R * 2)
-      tmp.width = d
-      tmp.height = d
-      tctx.globalCompositeOperation = 'source-over'
-      tctx.clearRect(0, 0, d, d)
-      tctx.drawImage(img, ((cx - R) / w) * img.naturalWidth, ((cy - R) / h) * img.naturalHeight, (d / w) * img.naturalWidth, (d / h) * img.naturalHeight, 0, 0, d, d)
-      tctx.globalCompositeOperation = 'destination-in'
-      const g = tctx.createRadialGradient(R, R, 0, R, R, R)
-      g.addColorStop(0, 'rgba(0,0,0,1)')
-      g.addColorStop(0.55, 'rgba(0,0,0,0.85)')
-      g.addColorStop(1, 'rgba(0,0,0,0)')
-      tctx.fillStyle = g
-      tctx.fillRect(0, 0, d, d)
-      ctx.globalAlpha = boost
-      ctx.globalCompositeOperation = 'source-over'
-      ctx.drawImage(tmp, cx - R, cy - R)
-      if (boost >= 1) {
-        ctx.globalCompositeOperation = 'lighter'
-        ctx.globalAlpha = 0.45
-        ctx.drawImage(tmp, cx - R, cy - R)
+      const on = hover === i || selIndex === i
+      const boost = on ? 1 : selIndex >= 0 ? 0.28 : 0.82
+      const R = sp.R * S * (on ? 1.18 : 1)
+      const key = `${i}-${on ? 1 : 0}`
+      let lit = litCache.current.get(key)
+      if (!lit) {
+        lit = makeLit(img, sp.x * S, sp.y * S, R, w, h)
+        litCache.current.set(key, lit)
       }
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = boost
+      ctx.drawImage(lit.core, sp.x * S - R, sp.y * S - R)
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = boost * (on ? 0.55 : 0.35)
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(lit.glow, sp.x * S - R, sp.y * S - R, lit.d, lit.d)
     })
     ctx.globalAlpha = 1
     ctx.globalCompositeOperation = 'source-over'
@@ -306,7 +330,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
             onBlur={() => setHover(h => (h === i ? null : h))}
             className={`sky-city-label ${hover === i || selIndex === i ? 'is-on' : ''} ${selIndex >= 0 && selIndex !== i ? 'is-dim' : ''}`}
           >
-            <span className="sky-city-name">{kr(s.subject.name)}</span>
+            <span className="sky-city-name">{s.subject.name}</span>
             <span className="sky-city-count">작품 {s.works.length}</span>
           </button>
         ))}
