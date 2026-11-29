@@ -36,19 +36,22 @@ function closeUp(spot, from, mobile, W, H, fit) {
     const zoom = 0.62
     return { cx: spot.x + (H * 0.2) / zoom, cy: spot.y, tilt: 10, head: from.head, zoom }
   }
-  const zoom = 1.5
-  return { cx: spot.x + (W * 0.23) / (zoom * fit), cy: spot.y + 30, tilt: 34, head: from.head, zoom }
+  const zoom = 1.9
+  return { cx: spot.x + (W * 0.2) / (zoom * fit), cy: spot.y + 30, tilt: 30, head: from.head, zoom }
 }
 // 고개(head)는 앞 40%에서 먼저 돌리고, 확대와 숙임은 뒤에서 천천히. 가는 쪽으로 몸을 살짝 기울인다
 function blend(a, b, k, dir) {
   const turn = ease(clamp(k / 0.42, 0, 1))
-  const move = ease(clamp((k - 0.08) / 0.92, 0, 1))
+  const move = ease(clamp((k - 0.12) / 0.88, 0, 1))
+  // 처음 15% 동안 살짝 물러섰다가(확대 0.9배) 뛰어든다
+  const back = Math.sin(Math.PI * clamp(k / 0.3, 0, 1)) * (1 - clamp(k / 0.3, 0, 1)) * 0.25
+  const z = a.zoom * Math.pow(b.zoom / a.zoom, move * move * (3 - 2 * move)) * (1 - back)
   return {
     cx: lerp(a.cx, b.cx, move),
     cy: lerp(a.cy, b.cy, move),
-    tilt: lerp(a.tilt, b.tilt, move),
-    head: lerp(a.head, b.head, turn) + Math.sin(Math.PI * k) * 6 * dir,
-    zoom: a.zoom * Math.pow(b.zoom / a.zoom, move * move * (3 - 2 * move)),
+    tilt: lerp(a.tilt, b.tilt, move) + Math.sin(Math.PI * k) * 6,
+    head: lerp(a.head, b.head, turn) + Math.sin(Math.PI * k) * 9 * dir,
+    zoom: z,
   }
 }
 
@@ -236,7 +239,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
       const ov = overview(t, s.mouse, still, mobile)
       let cam = ov
       if (s.mode === 'going' || s.mode === 'back') {
-        const dur = s.mode === 'going' ? 1600 : 1300
+        const dur = s.mode === 'going' ? 1900 : 1400
         const k = Math.min(1, (now - s.start) / dur)
         cam = s.mode === 'going' ? blend(s.from, s.to, k, s.dir) : blend(s.from, ov, k, s.dir)
         if (k >= 1) {
@@ -260,7 +263,9 @@ export default function SkyCity({ groups, selected, onSelect }) {
         el.style.setProperty('--inv', String(1 / cam.zoom))
         el.style.setProperty('--t', String(t))
         // 구름은 다가갈수록 걷혀 고른 지역 불빛이 또렷해진다
-        const cloud = mobile ? clamp((0.8 - cam.zoom) / 0.5, 0.08, 1) : clamp((1.25 - cam.zoom) / 0.7, 0.08, 1)
+        let cloud = mobile ? clamp((0.8 - cam.zoom) / 0.5, 0.08, 1) : clamp((1.25 - cam.zoom) / 0.7, 0.08, 1)
+        // 뛰어드는 한가운데에서 구름이 짙게 스쳐 지나간다
+        if (s.mode === 'going') cloud = Math.max(cloud, Math.sin(Math.PI * Math.min(1, (now - s.start) / 1900)) * 1.6)
         el.style.setProperty('--cloud', String(cloud))
         // 이름표 자리: 불빛 번짐 상자의 화면 가운데
         const B = box.getBoundingClientRect()
@@ -379,11 +384,14 @@ export default function SkyCity({ groups, selected, onSelect }) {
         ))}
       </div>
 
+      {focus && phase === 'close' && (
+        <p aria-hidden="true" className="sky-city-focus" style={{ top: `calc(var(--top-bar) + 22vh)` }}>{kr(focus.subject.name)}</p>
+      )}
       {/* 고른 과목: 화면 전체에 경계 없이 서서히 어두워지는 막을 깔고 그 위에 포스터 격자 */}
       <div aria-hidden="true" className={`sky-city-shade ${focus && (phase === 'close' || phase === 'going') ? 'is-on' : ''}`} />
       {focus && phase === 'close' && (
         <div className="sky-city-panel absolute flex flex-col" onClick={e => e.stopPropagation()}>
-          <h2 className="t-heading text-paper">{focus.subject.name}</h2>
+          <h2 className="t-heading text-paper md:sr-only">{focus.subject.name}</h2>
           <ul className="sky-city-grid no-scrollbar mt-s5 grid flex-1 content-start gap-x-s4 gap-y-s5 overflow-y-auto pb-s6" aria-label={`${focus.subject.name} 작품`}>
             {focus.works.map((w, i) => (
               <li key={w.id} className="sky-city-poster" style={{ '--i': i }}>

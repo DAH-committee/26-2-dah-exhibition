@@ -119,7 +119,7 @@ export function SkyProvider({ children }) {
     if (dir !== 'None') {
       world.overlayStart(SCENES[fromKey]?.palette, SCENES[key]?.palette, D, dir)
       later(D * 0.3, () => world.overlayFade(1, 0.55))
-      later(D * 0.47, () => setReveal(false))
+      setReveal(false)
       later(D * 0.62, () => { world.overlayFade(0, 0.7); setReveal(true) })
     }
     later(D * 0.8, () => setChrome(true))
@@ -157,7 +157,7 @@ export function SkyProvider({ children }) {
     world.flyTo(toKey, { direction: dir, duration: T })
     world.overlayStart(SCENES[fromKey]?.palette, SCENES[toKey]?.palette, T, dir)
     later(AT.cover, () => world.overlayFade(1, 0.95))
-    later(AT.cover + 0.8, () => setReveal(false)) // 완전히 덮인 뒤 이전 장면을 내린다
+    setReveal(false) // 떠나는 장면(밤 도시 사진)은 구름이 차오르는 동안 함께 스러진다
     later(AT.uncover, () => { world.overlayFade(0, 1.5); setReveal(true) }) // SKY처럼 천천히 걷히며 다음 장면이 드러난다
     later(AT.word, () => setWord({ text: SCENES[toKey]?.word ?? '', on: true }))
     later(AT.word + WORD_HOLD, () => setWord(w => ({ ...w, on: false })))
