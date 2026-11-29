@@ -5,6 +5,7 @@ import Page from '../components/Page'
 import SkyLink from '../components/SkyLink'
 import Lightbox from '../components/Lightbox'
 import { kr } from '../utils'
+import TitleText from '../components/works/TitleText'
 import { useExhibition } from '../data/useExhibition'
 
 // 제목 아래 한 줄: 개인 작품은 이름, 팀 작품은 팀명
@@ -111,7 +112,7 @@ export default function WorkDetailPage() {
           <Carousel pages={pages} title={work.title} onZoom={setZoom} paused={!!zoom} />
         </div>
         <div className="flex flex-col lg:order-1 lg:col-span-5 lg:sticky lg:top-[calc(var(--top-bar)+16px)] lg:self-start">
-          <h1 className="t-work-title fg balance">{kr(work.title)}</h1>
+          <h1 className="t-work-title fg balance"><TitleText title={work.title} /></h1>
           {byline(work) && <p className="t-subtitle fg-soft mt-s2 md:mt-s3">{kr(byline(work))}</p>}
           {work.description && <p className="t-body fg balance mt-s5 md:mt-s6">{kr(work.description)}</p>}
           <dl className="mt-s5 md:mt-s6 grid grid-cols-[72px_1fr] gap-x-s4 gap-y-s3">

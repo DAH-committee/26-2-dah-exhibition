@@ -1,5 +1,6 @@
 import SkyLink from '../SkyLink'
-import { kr, posterOf, thumbOf } from '../../utils'
+import { posterOf, thumbOf } from '../../utils'
+import TitleText from './TitleText'
 
 export default function WorkCard({ work }) {
   const src = thumbOf(posterOf(work))
@@ -20,7 +21,7 @@ export default function WorkCard({ work }) {
           )}
         </div>
         <div className="mt-auto flex flex-col gap-s1 px-s1 pb-s1">
-          <h3 className="t-heading fg lines-2">{kr(work.title)}</h3>
+          <h3 className="t-heading fg lines-2"><TitleText title={work.title} /></h3>
           <p className="t-small fg-soft lines-1">{work.author}</p>
         </div>
       </SkyLink>

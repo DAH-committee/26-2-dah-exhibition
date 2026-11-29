@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSky } from '../../sky/SkyProvider'
 import { kr, posterOf, seeded, thumbOf } from '../../utils'
+import TitleText from './TitleText'
 
 // 땅 사진 크기(CSS px). 원본 4800 x 3200을 이 크기에 깔고 확대해도 선명하게 쓴다
 const GW = 3200
@@ -112,6 +113,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
   const photo = useRef(null)
   const labels = useRef([])
   const touchX = useRef(null)
+  const focusRef = useRef(null)
   const spots = useMemo(
     () => groups.map((g, i) => {
       const [u, v] = SPOTS[i % SPOTS.length]
@@ -267,6 +269,15 @@ export default function SkyCity({ groups, selected, onSelect }) {
         // 뛰어드는 한가운데에서 구름이 짙게 스쳐 지나간다
         if (s.mode === 'going') cloud = Math.max(cloud, Math.sin(Math.PI * Math.min(1, (now - s.start) / 1900)) * 1.6)
         el.style.setProperty('--cloud', String(cloud))
+        // 고른 과목 이름: 그 지역 불빛 한가운데에 지명처럼 얹는다
+        if (focusRef.current && s.sel >= 0) {
+          const hit = box.querySelectorAll('.sky-city-hit')[s.sel]
+          if (hit) {
+            const r = hit.getBoundingClientRect()
+            const Bx = box.getBoundingClientRect()
+            focusRef.current.style.transform = `translate(${Math.round(r.left + r.width / 2 - Bx.left)}px, ${Math.round(r.top + r.height / 2 - Bx.top)}px) translate(-50%, -50%)`
+          }
+        }
         // 이름표 자리: 불빛 번짐 상자의 화면 가운데
         const B = box.getBoundingClientRect()
         const pos = halos.current.map((h, i) => {
@@ -385,7 +396,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
       </div>
 
       {focus && phase === 'close' && (
-        <p aria-hidden="true" className="sky-city-focus" style={{ top: `calc(var(--top-bar) + 22vh)` }}>{kr(focus.subject.name)}</p>
+        <p ref={focusRef} aria-hidden="true" className="sky-city-focus">{kr(focus.subject.name)}</p>
       )}
       {/* 고른 과목: 화면 전체에 경계 없이 서서히 어두워지는 막을 깔고 그 위에 포스터 격자 */}
       <div aria-hidden="true" className={`sky-city-shade ${focus && (phase === 'close' || phase === 'going') ? 'is-on' : ''}`} />
@@ -399,7 +410,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
                   <span className="block overflow-hidden rounded shadow-e3" style={{ aspectRatio: '1 / 1.414' }}>
                     <img src={thumbOf(posterOf(w))} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
                   </span>
-                  <span className="sky-city-title t-small mt-s2 block text-paper lines-2">{kr(w.title)}</span>
+                  <span className="sky-city-title t-small mt-s2 block text-paper lines-4"><TitleText title={w.title} /></span>
                 </a>
               </li>
             ))}
