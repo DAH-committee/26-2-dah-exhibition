@@ -24,14 +24,15 @@ export default function WorksPage() {
     setParams(next, { replace: true })
   }
 
+  // 밤 도시 사진은 페이지 글자보다 먼저, 구름 덮개가 걷히는 순간 함께 드러나도록 페이지 밖 화면 전체 층에 둔다
   return (
-    <Page title="Works" className="pb-s6">
-      <div className="page-x pt-[calc(var(--top-bar)+4px)]">
-        <h1 className="t-case-title fg">Works</h1>
-      </div>
-      <div className="mt-s3">
-        {loaded && <SkyCity groups={groups} selected={subject} onSelect={select} />}
-      </div>
-    </Page>
+    <>
+      {loaded && <SkyCity groups={groups} selected={subject} onSelect={select} />}
+      <Page title="Works" className="pointer-events-none">
+        <div className="page-x pt-[calc(var(--top-bar)+4px)]">
+          <h1 className="t-case-title fg">Works</h1>
+        </div>
+      </Page>
+    </>
   )
 }

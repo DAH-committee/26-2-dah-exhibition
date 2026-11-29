@@ -98,7 +98,7 @@ function useMobile() {
 }
 
 export default function SkyCity({ groups, selected, onSelect }) {
-  const { flyTo } = useSky()
+  const { flyTo, reveal, ui } = useSky()
   const mobile = useMobile()
   const wrap = useRef(null)
   const stage = useRef(null)
@@ -254,7 +254,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
         const H = box.clientHeight
         // 화면이 넓을수록 크게 보여 사진이 늘 화면 폭을 채운다(1440px 기준)
         const fit = mobile ? 1 : clamp(W / 1440, 0.85, 2.4)
-        el.style.transform = `translate3d(${W / 2}px, ${H * (mobile ? 0.46 : 0.56)}px, 0) rotateX(${cam.tilt}deg) rotateZ(${cam.head}deg) scale(${cam.zoom * fit}) translate3d(${-cam.cx}px, ${-cam.cy}px, 0)`
+        el.style.transform = `translate3d(${W / 2}px, ${H * (mobile ? 0.53 : 0.6)}px, 0) rotateX(${cam.tilt}deg) rotateZ(${cam.head}deg) scale(${cam.zoom * fit}) translate3d(${-cam.cx}px, ${-cam.cy}px, 0)`
         el.style.setProperty('--tilt', `${-cam.tilt}deg`)
         el.style.setProperty('--head', `${-cam.head}deg`)
         el.style.setProperty('--inv', String(1 / cam.zoom))
@@ -310,7 +310,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
   return (
     <div
       ref={wrap}
-      className={`sky-city relative w-full select-none overflow-hidden ${mobile ? 'h-[calc(100svh-var(--top-bar)-64px)] min-h-[560px]' : 'h-[calc(100svh-var(--top-bar)-120px)] min-h-[560px]'}`}
+      className={`sky-city fixed inset-0 select-none overflow-hidden ${reveal ? 'is-revealed' : ''} ${ui ? 'is-ui' : ''}`}
       onPointerMove={onMove}
       onPointerLeave={() => { st.current.mouse = { x: 0, y: 0 } }}
       onClick={() => { if (!over && !mobile) onSelect(null) }}

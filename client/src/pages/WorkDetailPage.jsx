@@ -19,11 +19,11 @@ function Carousel({ pages, title, onZoom, paused }) {
   const many = pages.length > 1
   const go = useCallback(d => setAt(i => (i + d + pages.length) % pages.length), [pages.length])
   useEffect(() => setAt(0), [pages])
-  // 5초마다 다음 장으로. 마우스를 올리거나 버튼에 초점이 있거나 크게 보기 중이면 멈춘다. 움직임 줄이기 설정이면 자동으로 넘기지 않는다
+  // 4초마다 다음 장으로. 마우스를 올리거나 버튼에 초점이 있거나 크게 보기 중이면 멈춘다. 움직임 줄이기 설정이면 자동으로 넘기지 않는다
   useEffect(() => {
     if (!many || hold || paused) return undefined
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
-    const t = setInterval(() => { if (document.visibilityState === 'visible') go(1) }, 5000)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') go(1) }, 4000)
     return () => clearInterval(t)
   }, [many, hold, paused, go, at])
   useEffect(() => {
@@ -106,14 +106,14 @@ export default function WorkDetailPage() {
   return (
     <Page title={work.title} className="pb-s10">
       {/* 들어오자마자 제목과 이미지가 함께 보인다. 왼쪽 단에 명조 제목과 정보, 오른쪽 단에 작품 이미지(여러 장이면 넘겨 보기) */}
-      <section className="page-x grid grid-cols-1 gap-s6 pt-[calc(var(--top-bar)+8px)] md:grid-cols-12 md:gap-x-s6 md:pt-[calc(var(--top-bar)+16px)]">
-        <div className="md:order-2 md:col-span-7">
+      <section className="page-x grid grid-cols-1 gap-s6 pt-[calc(var(--top-bar)+8px)] lg:grid-cols-12 lg:gap-x-s6 lg:pt-[calc(var(--top-bar)+16px)]">
+        <div className="lg:order-2 lg:col-span-7">
           <Carousel pages={pages} title={work.title} onZoom={setZoom} paused={!!zoom} />
         </div>
-        <div className="flex flex-col md:order-1 md:col-span-5 md:sticky md:top-[calc(var(--top-bar)+16px)] md:self-start">
+        <div className="flex flex-col lg:order-1 lg:col-span-5 lg:sticky lg:top-[calc(var(--top-bar)+16px)] lg:self-start">
           <h1 className="t-work-title fg balance">{kr(work.title)}</h1>
           {byline(work) && <p className="t-subtitle fg-soft mt-s2 md:mt-s3">{kr(byline(work))}</p>}
-          {work.description && <p className="t-body fg mt-s5 md:mt-s6">{kr(work.description)}</p>}
+          {work.description && <p className="t-body fg balance mt-s5 md:mt-s6">{kr(work.description)}</p>}
           <dl className="mt-s5 md:mt-s6 grid grid-cols-[72px_1fr] gap-x-s4 gap-y-s3">
             <dt className="t-label fg-soft pt-[5px]">과목</dt>
             <dd className="t-body fg">{work.subjectName}</dd>

@@ -126,6 +126,11 @@
    "description": "산불이 나기 전에 혼자 피하기 어려운 이웃을 도와줄 사람과 차량을 동 단위로 미리 정해 두는 재난 약자 사전 이송 서비스입니다.",
    "links": [
     {
+     "label": "미리 서비스",
+     "kind": "web",
+     "url": "https://miri-indol.vercel.app"
+    },
+    {
      "label": "케이스 스터디",
      "kind": "web",
      "url": "https://miri-case.vercel.app"
@@ -134,11 +139,6 @@
      "label": "미리 모바일 체험",
      "kind": "web",
      "url": "https://miri-indol.vercel.app/m/h/demo"
-    },
-    {
-     "label": "미리 서비스",
-     "kind": "web",
-     "url": "https://miri-indol.vercel.app"
     },
     {
      "label": "시연 영상",

@@ -31,6 +31,8 @@ export function SkyProvider({ children }) {
   const busy = useRef(false)
   const timers = useRef([])
   const [ui, setUi] = useState(false)
+  // reveal: 구름 덮개 아래 장면(작품 목록의 밤 도시 사진 등)이 보이는지. 덮개가 걷히기 시작할 때 켜져 덮개와 함께 1.5초 동안 드러난다
+  const [reveal, setReveal] = useState(false)
   const [chrome, setChrome] = useState(false)
   const [word, setWord] = useState({ text: '', on: false })
   const [flying, setFlying] = useState(false)
@@ -57,6 +59,7 @@ export function SkyProvider({ children }) {
       setTheme(key)
       setReady(true)
       setUi(true)
+      setReveal(true)
       setChrome(true)
       return undefined
     }
@@ -71,11 +74,12 @@ export function SkyProvider({ children }) {
       await world.setScene(key)
       world.start()
       setReady(true)
-      requestAnimationFrame(() => { setUi(true); setChrome(true) })
+      requestAnimationFrame(() => { setUi(true); setReveal(true); setChrome(true) })
     }).catch(() => {
       document.documentElement.classList.add('no-webgl')
       setReady(true)
       setUi(true)
+      setReveal(true)
       setChrome(true)
     })
     return () => {
@@ -102,6 +106,7 @@ export function SkyProvider({ children }) {
     if (!world || !world.ready || reduced) {
       world?.flyTo(key, { direction: 'None', duration: 0.6 })
       setUi(true)
+      setReveal(true)
       setChrome(true)
       return
     }
@@ -114,7 +119,8 @@ export function SkyProvider({ children }) {
     if (dir !== 'None') {
       world.overlayStart(SCENES[fromKey]?.palette, SCENES[key]?.palette, D, dir)
       later(D * 0.3, () => world.overlayFade(1, 0.55))
-      later(D * 0.62, () => world.overlayFade(0, 0.7))
+      later(D * 0.47, () => setReveal(false))
+      later(D * 0.62, () => { world.overlayFade(0, 0.7); setReveal(true) })
     }
     later(D * 0.8, () => setChrome(true))
     later(D * 0.92, () => { setUi(true); setFlying(false) })
@@ -151,7 +157,8 @@ export function SkyProvider({ children }) {
     world.flyTo(toKey, { direction: dir, duration: T })
     world.overlayStart(SCENES[fromKey]?.palette, SCENES[toKey]?.palette, T, dir)
     later(AT.cover, () => world.overlayFade(1, 0.95))
-    later(AT.uncover, () => world.overlayFade(0, 1.5)) // SKY처럼 천천히 걷히며 기울어진 수평선이 드러난다
+    later(AT.cover + 0.8, () => setReveal(false)) // 완전히 덮인 뒤 이전 장면을 내린다
+    later(AT.uncover, () => { world.overlayFade(0, 1.5); setReveal(true) }) // SKY처럼 천천히 걷히며 다음 장면이 드러난다
     later(AT.word, () => setWord({ text: SCENES[toKey]?.word ?? '', on: true }))
     later(AT.word + WORD_HOLD, () => setWord(w => ({ ...w, on: false })))
     later(AT.swap, () => {
@@ -163,7 +170,7 @@ export function SkyProvider({ children }) {
     later(AT.ui, () => { setUi(true); setFlying(false); busy.current = false })
   }, [navigate, reduced])
 
-  const value = useMemo(() => ({ flyTo, ui, chrome, flying, ready, reduced }), [flyTo, ui, chrome, flying, ready, reduced])
+  const value = useMemo(() => ({ flyTo, ui, chrome, flying, ready, reduced, reveal }), [flyTo, ui, chrome, flying, ready, reduced, reveal])
 
   return (
     <SkyContext.Provider value={value}>
