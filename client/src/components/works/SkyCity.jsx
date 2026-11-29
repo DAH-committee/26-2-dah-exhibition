@@ -38,7 +38,22 @@ function closeUp(spot, from, mobile, W, H, fit) {
     return { cx: spot.x + (H * 0.2) / zoom, cy: spot.y, tilt: 10, head: from.head, zoom }
   }
   const zoom = 1.9
-  return { cx: spot.x + (W * 0.2) / (zoom * fit), cy: spot.y + 30, tilt: 30, head: from.head, zoom }
+  // 지역 불빛을 왼쪽 빈 칸(여백부터 포스터 칸 앞까지)의 한가운데에 둔다
+  const off = W / 2 - leftArea(W).center
+  return { cx: spot.x + off / (zoom * fit), cy: spot.y + 30, tilt: 30, head: from.head, zoom }
+}
+// 붙여 쓴 과목명은 뜻이 나뉘는 자리에서만 줄을 바꾼다
+const SUBJECT_BREAK = { 'AI서비스기획과프로토타이핑': ['AI서비스기획과', '프로토타이핑'], '플랫폼콘텐츠기획과전략': ['플랫폼콘텐츠', '기획과전략'] }
+function subjectLines(name) {
+  const p = SUBJECT_BREAK[name]
+  if (!p) return kr(name)
+  return p.map((t, i) => <span key={i}>{i > 0 && <wbr />}{t}</span>)
+}
+// 데스크탑에서 고른 과목일 때 왼쪽 빈 칸: 왼쪽 여백(--page-x)부터 포스터 칸(오른쪽 54%) 앞 40px까지
+export function leftArea(W) {
+  const pageX = clamp(W * 0.0556, 20, 96)
+  const right = W * 0.46 - 40
+  return { left: pageX, right, center: (pageX + right) / 2, width: right - pageX }
 }
 // 고개(head)는 앞 40%에서 먼저 돌리고, 확대와 숙임은 뒤에서 천천히. 가는 쪽으로 몸을 살짝 기울인다
 function blend(a, b, k, dir) {
@@ -66,6 +81,7 @@ function makeLit(img, cx, cy, R, w, h) {
   c.drawImage(img, ((cx - R) / w) * img.naturalWidth, ((cy - R) / h) * img.naturalHeight, (d / w) * img.naturalWidth, (d / h) * img.naturalHeight, 0, 0, d, d)
   const data = c.getImageData(0, 0, d, d)
   const p = data.data
+  let sa = 0, sx = 0, sy = 0 // 불빛 무게중심(밝게 켜지는 자리의 가운데)
   for (let y = 0; y < d; y++) {
     for (let x = 0; x < d; x++) {
       const k = (y * d + x) * 4
@@ -78,6 +94,10 @@ function makeLit(img, cx, cy, R, w, h) {
       p[k + 1] = 214 + 30 * hot
       p[k + 2] = 140 + 90 * hot
       p[k + 3] = Math.round(a * 255)
+      const wgt = a * a
+      sa += wgt
+      sx += wgt * x
+      sy += wgt * y
     }
   }
   c.putImageData(data, 0, 0)
@@ -86,11 +106,12 @@ function makeLit(img, cx, cy, R, w, h) {
   glow.width = q
   glow.height = q
   glow.getContext('2d').drawImage(core, 0, 0, q, q)
-  return { core, glow, d }
+  return { core, glow, d, ox: sa ? sx / sa - R : 0, oy: sa ? sy / sa - R : 0 }
 }
 
 function useMobile() {
-  const q = '(max-width: 767px)'
+  // 휴대폰과 세로로 세운 태블릿(1099px 이하 세로 화면)은 위 지역, 아래 포스터 배치
+  const q = '(max-width: 767px), (max-width: 1099px) and (orientation: portrait)'
   const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
   useEffect(() => {
     const mm = window.matchMedia(q)
@@ -109,6 +130,22 @@ export default function SkyCity({ groups, selected, onSelect }) {
   const halos = useRef([])
   const ground = useRef(null)
   const litCache = useRef(new Map())
+  // 고른 지역의 실제 불빛 가운데(땅 좌표). 사진 밝기에 따라 표시 자리(spot)와 조금 어긋난다
+  const litCenter = i => {
+    const sp = spots[i]
+    const img = photo.current
+    if (!sp || !img || !img.complete || !img.naturalWidth) return sp
+    const S = mobile ? 0.5 : 0.75
+    const w = Math.round(GW * S)
+    const h = Math.round(GH * S)
+    const key = `${i}-1`
+    let lit = litCache.current.get(key)
+    if (!lit) {
+      lit = makeLit(img, sp.x * S, sp.y * S, sp.R * S * 1.18, w, h)
+      litCache.current.set(key, lit)
+    }
+    return { ...sp, x: sp.x + lit.ox / S, y: sp.y + lit.oy / S }
+  }
   useEffect(() => { litCache.current = new Map() }, [mobile])
   const photo = useRef(null)
   const labels = useRef([])
@@ -159,7 +196,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
     const fit = mobile ? 1 : clamp(W / 1440, 0.85, 2.4)
     const from = s.cam || overview(now / 1000, s.mouse, reduced(), mobile)
     s.from = from
-    s.to = closeUp(spots[i], from, mobile, W, H, fit)
+    s.to = closeUp(litCenter(i), from, mobile, W, H, fit)
     s.dir = spots[i].x > from.cx ? 1 : -1
     s.sel = i
     s.start = now
@@ -224,7 +261,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
     if (!photo.current) {
       const img = new Image()
       img.decoding = 'async'
-      img.src = window.innerWidth < 768 ? '/earth/seoul-night-1600.webp' : '/earth/seoul-night.webp'
+      img.src = window.innerWidth < 768 ? '/earth/seoul-night-1600.webp' : '/earth/seoul-night.webp' // 태블릿 세로는 큰 사진
       img.onload = () => paint()
       photo.current = img
     }
@@ -269,13 +306,26 @@ export default function SkyCity({ groups, selected, onSelect }) {
         // 뛰어드는 한가운데에서 구름이 짙게 스쳐 지나간다
         if (s.mode === 'going') cloud = Math.max(cloud, Math.sin(Math.PI * Math.min(1, (now - s.start) / 1900)) * 1.6)
         el.style.setProperty('--cloud', String(cloud))
-        // 고른 과목 이름: 그 지역 불빛 한가운데에 지명처럼 얹는다
+        // 고른 과목 이름: 불빛 한가운데. 글자가 포스터 칸이나 왼쪽 여백을 넘지 않게 왼쪽 빈 칸 안으로 묶는다
         if (focusRef.current && s.sel >= 0) {
-          const hit = box.querySelectorAll('.sky-city-hit')[s.sel]
-          if (hit) {
-            const r = hit.getBoundingClientRect()
+          const core = box.querySelectorAll('.sky-city-core')[s.sel]
+          const lc = litCenter(s.sel)
+          if (core && lc) {
+            core.style.left = `${lc.x}px`
+            core.style.top = `${lc.y}px`
+            const r = core.getBoundingClientRect()
             const Bx = box.getBoundingClientRect()
-            focusRef.current.style.transform = `translate(${Math.round(r.left + r.width / 2 - Bx.left)}px, ${Math.round(r.top + r.height / 2 - Bx.top)}px) translate(-50%, -50%)`
+            const A = leftArea(Bx.width)
+            const el = focusRef.current
+            el.style.maxWidth = `${Math.round(A.width - 48)}px`
+            const half = el.offsetWidth / 2
+            const x = clamp(r.left - Bx.left, A.left + half, A.right - half)
+            // Works 제목 아래 24px부터 화면 아래 24px까지만
+            const tt = document.querySelector('.sky-works-title')
+            const hh = el.offsetHeight / 2
+            const top = Math.max(Bx.height * 0.3, (tt ? tt.getBoundingClientRect().bottom - Bx.top : 0) + 24 + hh)
+            const y = clamp(r.top - Bx.top, top, Math.max(top, Bx.height - 24 - hh))
+            el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`
           }
         }
         // 이름표 자리: 불빛 번짐 상자의 화면 가운데
@@ -349,6 +399,10 @@ export default function SkyCity({ groups, selected, onSelect }) {
           {spots.map((s, i) => (
             <span key={`a${s.subject.id}`} ref={el => { halos.current[i] = el }} aria-hidden="true" className="sky-city-anchor" style={{ left: s.x, top: s.y - s.R * 0.7 }} />
           ))}
+          {/* 불빛 한가운데 표식(보이지 않음): 고른 과목 이름 자리 */}
+          {spots.map((s, i) => (
+            <span key={`c${s.subject.id}`} aria-hidden="true" className="sky-city-core" style={{ position: 'absolute', left: s.x, top: s.y, width: 1, height: 1 }} />
+          ))}
           {/* 빛나는 지역 자체도 누를 수 있다 */}
           {spots.map((s, i) => (
             <span
@@ -396,13 +450,13 @@ export default function SkyCity({ groups, selected, onSelect }) {
       </div>
 
       {focus && phase === 'close' && (
-        <p ref={focusRef} aria-hidden="true" className="sky-city-focus">{kr(focus.subject.name)}</p>
+        <p ref={focusRef} aria-hidden="true" className="sky-city-focus">{subjectLines(focus.subject.name)}</p>
       )}
       {/* 고른 과목: 화면 전체에 경계 없이 서서히 어두워지는 막을 깔고 그 위에 포스터 격자 */}
       <div aria-hidden="true" className={`sky-city-shade ${focus && (phase === 'close' || phase === 'going') ? 'is-on' : ''}`} />
       {focus && phase === 'close' && (
         <div className="sky-city-panel absolute flex flex-col" onClick={e => e.stopPropagation()}>
-          <h2 className="t-heading text-paper md:sr-only">{focus.subject.name}</h2>
+          <h2 className="sky-city-panel-name t-heading text-paper">{focus.subject.name}</h2>
           <ul className="sky-city-grid no-scrollbar mt-s5 grid flex-1 content-start gap-x-s4 gap-y-s5 overflow-y-auto pb-s6" aria-label={`${focus.subject.name} 작품`}>
             {focus.works.map((w, i) => (
               <li key={w.id} className="sky-city-poster" style={{ '--i': i }}>

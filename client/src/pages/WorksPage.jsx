@@ -30,7 +30,7 @@ export default function WorksPage() {
       {loaded && <SkyCity groups={groups} selected={subject} onSelect={select} />}
       <Page title="Works" className="pointer-events-none">
         <div className="page-x pt-[calc(var(--top-bar)+4px)]">
-          <h1 className="t-case-title fg">Works</h1>
+          <h1 className="sky-works-title t-case-title fg">Works</h1>
         </div>
       </Page>
     </>

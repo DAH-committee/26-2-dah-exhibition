@@ -195,12 +195,11 @@ p, dd { text-wrap: pretty; }
 .sky-city-panel { top: 0; right: 0; bottom: 0; width: 54%; padding: calc(var(--top-bar) + 8px) var(--page-x) 0 40px; animation: sky-fade 500ms ease-out both; }
 .sky-city-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (min-width: 2200px) { .sky-city-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 767px) { .sky-city-panel { top: auto; left: 0; width: auto; height: 58%; padding: 40px var(--page-x) 0; } .sky-city-shade { background: linear-gradient(to bottom, rgba(12, 14, 44, 0) 26%, rgba(12, 14, 44, 0.5) 46%, rgba(12, 14, 44, 0.74) 66%, rgba(12, 14, 44, 0.8) 100%); -webkit-mask-image: none; mask-image: none; } .sky-city-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.sky-city-focus { position: absolute; left: 0; top: 0; isolation: isolate; width: max-content; max-width: min(34vw, 520px); color: #fff; text-align: center; font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif; font-weight: 700; font-size: clamp(34px, 3.6vw, 64px); line-height: 1.22; letter-spacing: -0.025em; text-wrap: balance; word-break: keep-all; text-shadow: 0 0 2px rgba(8, 10, 34, 0.6), 0 2px 30px rgba(8, 10, 34, 0.85); pointer-events: none; }
-.sky-city-focus::before { content: ''; position: absolute; inset: -60% -18%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(10, 12, 40, 0.62), rgba(10, 12, 40, 0.32) 55%, rgba(10, 12, 40, 0) 100%); animation: sky-fade 900ms ease-out both; }
-.sky-city-focus > * , .sky-city-focus { animation: sky-focus-in 1000ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-@keyframes sky-focus-in { from { opacity: 0; letter-spacing: 0.12em; filter: blur(8px); } to { opacity: 1; letter-spacing: -0.025em; filter: none; } }
-@media (max-width: 767px) { .sky-city-focus { display: none; } }
+@media (max-width: 767px), (max-width: 1099px) and (orientation: portrait) { .sky-city-panel { top: auto; left: 0; width: auto; height: 58%; padding: 40px var(--page-x) 0; } .sky-city-shade { background: linear-gradient(to bottom, rgba(12, 14, 44, 0) 26%, rgba(12, 14, 44, 0.5) 46%, rgba(12, 14, 44, 0.74) 66%, rgba(12, 14, 44, 0.8) 100%); -webkit-mask-image: none; mask-image: none; } .sky-city-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sky-city-focus { position: absolute; left: 0; top: 0; width: max-content; color: #fff; text-align: center; font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif; font-weight: 700; font-size: clamp(26px, 2.1vw, 60px); line-height: 1.3; letter-spacing: -0.02em; text-wrap: balance; word-break: keep-all; text-shadow: 0 0 1px rgba(8, 10, 34, 0.7), 0 1px 14px rgba(8, 10, 34, 0.9), 0 0 42px rgba(8, 10, 34, 0.75); pointer-events: none; animation: sky-focus-in 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes sky-focus-in { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: none; } }
+.sky-city-panel-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 767px), (max-width: 1099px) and (orientation: portrait) { .sky-city-focus { display: none; } .sky-city-panel-name { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; } }
 .sky-city-anchor { position: absolute; width: 2px; height: 2px; pointer-events: none; }
 .sky-city-cloud { position: absolute; transform: translate(-50%, -50%) translateZ(var(--z)) rotate(var(--r)); opacity: calc(var(--o) * var(--cloud, 1)); filter: brightness(0.5) sepia(0.2) hue-rotate(200deg) saturate(1.2); animation: sky-cloud-drift calc(var(--v) * 9s) ease-in-out infinite alternate; pointer-events: none; }
 @keyframes sky-cloud-drift { from { translate: -60px 0; } to { translate: 60px 30px; } }
@@ -216,5 +215,6 @@ p, dd { text-wrap: pretty; }
 .sky-city-title { overflow-wrap: normal; word-break: keep-all; }
 @keyframes sky-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sky-rise { from { opacity: 0; transform: translateY(36px); } to { opacity: 1; transform: translateY(0); } }
-@media (max-width: 767px) { .sky-city-name { font-size: 13px; } .sky-city-label { min-height: 36px; align-items: center; padding: 0 10px; } }
+@media (max-width: 767px), (max-width: 1099px) and (orientation: portrait) { .sky-city-name { font-size: 13px; } .sky-city-label { min-height: 36px; align-items: center; padding: 0 10px; } }
 @media (prefers-reduced-motion: reduce) { .sky-city-cloud, .sky-city-panel, .sky-city-poster { animation: none; } }
+@media (min-width: 600px) and (max-width: 1099px) and (orientation: portrait) { .sky-city-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
