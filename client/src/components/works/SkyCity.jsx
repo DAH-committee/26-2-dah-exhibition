@@ -11,11 +11,10 @@ import { kr, posterOf, seeded, thumbOf } from '../../utils'
 const GW = 3200
 const GH = 2133
 // 불빛이 모인 지역(사진 가로, 세로 비율). 아래(가까운 쪽)부터 앞 순서 과목을 놓고 뒤쪽 과목은 먼 쪽에 놓는다
+// 사진의 실제 밝기로 고른 불빛이 많은 곳 13곳(밝기를 흐리게 한 지도에서 서로 떨어진 가장 밝은 자리)
 const SPOTS = [
-  [0.33, 0.75], [0.52, 0.77], [0.71, 0.73],
-  [0.21, 0.6], [0.41, 0.62], [0.61, 0.61], [0.8, 0.59],
-  [0.3, 0.46], [0.52, 0.47], [0.74, 0.45],
-  [0.4, 0.3], [0.58, 0.27], [0.75, 0.22],
+  [0.635, 0.725], [0.521, 0.709], [0.748, 0.675], [0.231, 0.622], [0.435, 0.594], [0.335, 0.506], [0.548, 0.481],
+  [0.838, 0.478], [0.25, 0.391], [0.508, 0.316], [0.331, 0.269], [0.602, 0.197], [0.742, 0.172],
 ]
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -34,8 +33,8 @@ function overview(t, mouse, still, mobile) {
 // 고른 지역으로 다가간 카메라. 데스크탑은 지역이 화면 왼쪽 27% 자리에, 모바일은 위쪽 24% 자리에 온다(오른쪽, 아래쪽은 포스터 자리)
 function closeUp(spot, from, mobile, W, H, fit) {
   if (mobile) {
-    const zoom = 0.72
-    return { cx: spot.x + (H * 0.24) / zoom, cy: spot.y, tilt: 12, head: from.head, zoom }
+    const zoom = 0.62
+    return { cx: spot.x + (H * 0.2) / zoom, cy: spot.y, tilt: 10, head: from.head, zoom }
   }
   const zoom = 1.5
   return { cx: spot.x + (W * 0.23) / (zoom * fit), cy: spot.y + 30, tilt: 34, head: from.head, zoom }
@@ -69,7 +68,7 @@ function makeLit(img, cx, cy, R, w, h) {
       const r = Math.hypot(x - R, y - R) / R
       const fall = r >= 1 ? 0 : Math.pow(1 - r * r, 1.4)
       const L = (0.3 * p[k] + 0.55 * p[k + 1] + 0.15 * p[k + 2]) / 255
-      const a = Math.min(1, Math.max(0, (L - 0.2) / 0.55)) * fall
+      const a = Math.min(1, Math.max(0, (L - 0.1) / 0.42) + 0.16 * fall) * fall
       const hot = Math.min(1, Math.max(0, (L - 0.82) / 0.18))
       p[k] = 255
       p[k + 1] = 214 + 30 * hot
@@ -109,6 +108,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
   useEffect(() => { litCache.current = new Map() }, [mobile])
   const photo = useRef(null)
   const labels = useRef([])
+  const touchX = useRef(null)
   const spots = useMemo(
     () => groups.map((g, i) => {
       const [u, v] = SPOTS[i % SPOTS.length]
@@ -120,17 +120,26 @@ export default function SkyCity({ groups, selected, onSelect }) {
   )
   const clouds = useMemo(() => {
     const rnd = seeded('sky-city-clouds')
-    return Array.from({ length: 11 }).map((_, i) => ({
-      x: rnd() * GW * 1.2 - GW * 0.1,
-      y: rnd() * GH * 1.1 - GH * 0.05,
+    // 과목 지역 위에는 구름을 두지 않는다(지역 가운데에서 구름 크기의 절반 넘게 떨어진 자리만)
+    const free = (x, y, size) => spots.every(sp => Math.hypot(sp.x - x, sp.y - y) > sp.R + size * 0.42)
+    const out = []
+    for (let tries = 0; out.length < 11 && tries < 400; tries++) {
+      const x = rnd() * GW * 1.3 - GW * 0.15
+      const y = rnd() * GH * 1.2 - GH * 0.1
+      const size = 700 + rnd() * 1000
+      if (free(x, y, size)) out.push({ x, y, size })
+    }
+    return out.map((c, i) => ({
+      x: c.x,
+      y: c.y,
       z: 120 + rnd() * 520,
-      s: 900 + rnd() * 1300,
+      s: c.size,
       r: rnd() * 360,
       o: 0.22 + rnd() * 0.3,
       v: 6 + rnd() * 10,
       i,
     }))
-  }, [])
+  }, [spots])
   const st = useRef({ mode: 'overview', from: null, to: null, start: 0, dir: 1, cam: null, mouse: { x: 0, y: 0 }, sel: -1 })
   const [phase, setPhase] = useState('overview')
   const [hover, setHover] = useState(null)
@@ -304,7 +313,16 @@ export default function SkyCity({ groups, selected, onSelect }) {
       className={`sky-city relative w-full select-none overflow-hidden ${mobile ? 'h-[calc(100svh-var(--top-bar)-64px)] min-h-[560px]' : 'h-[calc(100svh-var(--top-bar)-120px)] min-h-[560px]'}`}
       onPointerMove={onMove}
       onPointerLeave={() => { st.current.mouse = { x: 0, y: 0 } }}
-      onClick={() => { if (!over) onSelect(null) }}
+      onClick={() => { if (!over && !mobile) onSelect(null) }}
+      onTouchStart={e => { touchX.current = [e.touches[0].clientX, e.touches[0].clientY] }}
+      onTouchEnd={e => {
+        const t0 = touchX.current
+        touchX.current = null
+        if (!t0 || !mobile || selIndex < 0) return
+        const dx = e.changedTouches[0].clientX - t0[0]
+        const dy = e.changedTouches[0].clientY - t0[1]
+        if (Math.abs(dx) > 50 && Math.abs(dy) < 40) onSelect(spots[(selIndex + (dx < 0 ? 1 : -1) + spots.length) % spots.length].subject.id)
+      }}
     >
       <div className="sky-city-view absolute inset-0">
         <div ref={stage} className="sky-city-stage absolute left-0 top-0" style={{ width: GW, height: GH }}>
@@ -320,7 +338,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
             <span
               key={`h${s.subject.id}`}
               aria-hidden="true"
-              className={`sky-city-hit ${over ? '' : 'is-off'}`}
+              className={`sky-city-hit ${over || (mobile && phase === 'close') ? '' : 'is-off'}`}
               style={{ left: s.x, top: s.y, width: s.R * 1.7, height: s.R * 1.7 }}
               onClick={e => { e.stopPropagation(); onSelect(s.subject.id) }}
               onPointerEnter={() => setHover(i)}
@@ -342,20 +360,19 @@ export default function SkyCity({ groups, selected, onSelect }) {
         </div>
       </div>
       {/* 과목 이름표: 땅의 불빛 자리를 따라 화면 위에 똑바로 선다 */}
-      <div className="pointer-events-none absolute inset-0" aria-label="과목">
+      <div className={`pointer-events-none absolute inset-0 ${mobile && phase === 'close' ? 'sky-city-labels-top' : ''}`} aria-label="과목">
         {spots.map((s, i) => (
           <button
             key={s.subject.id}
             ref={el => { labels.current[i] = el }}
             type="button"
-            tabIndex={over ? 0 : -1}
             aria-label={`${s.subject.name}, 작품 ${s.works.length}점`}
             onClick={e => { e.stopPropagation(); onSelect(s.subject.id) }}
             onPointerEnter={() => setHover(i)}
             onPointerLeave={() => setHover(h => (h === i ? null : h))}
             onFocus={() => setHover(i)}
             onBlur={() => setHover(h => (h === i ? null : h))}
-            className={`sky-city-label ${hover === i ? 'is-on' : ''} ${over ? '' : 'is-hidden'}`}
+            className={`sky-city-label ${hover === i || selIndex === i ? 'is-on' : ''} ${over || (mobile && phase === 'close') ? '' : 'is-hidden'} ${mobile && phase === 'close' && selIndex !== i ? 'is-dim' : ''}`}
           >
             <span className="sky-city-name">{s.subject.name}</span>
           </button>

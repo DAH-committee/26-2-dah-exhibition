@@ -24,7 +24,9 @@ const one = t => t.length === 1 && /[가-힣]/.test(t)
 const DEP = new Set(['수', '리', '것', '때', '등', '줄', '뿐', '듯', '채', '척', '데', '번', '중', '안', '쪽'])
 export function kr(text) {
   if (!text || typeof text !== 'string') return text
+  // 낱말에 바로 붙은 괄호 앞에서는 줄을 끊지 않는다(예: 혼(魂))
   return text
+    .replace(/([^\s(])\(/g, '$1\u2060(')
     .split('\n')
     .map(line => {
       const w = line.split(' ').filter(Boolean)

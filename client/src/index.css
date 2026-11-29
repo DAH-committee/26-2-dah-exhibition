@@ -197,7 +197,9 @@ p, dd { text-wrap: pretty; }
 @keyframes sky-cloud-drift { from { translate: -60px 0; } to { translate: 60px 30px; } }
 .sky-city-label { position: absolute; left: 0; top: 0; display: flex; align-items: baseline; justify-content: center; gap: 8px; white-space: nowrap; padding: 7px 12px; border-radius: 8px; background: rgba(30, 32, 84, 0.62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 6px 22px rgba(10, 12, 40, 0.3); color: #fff; text-align: center; word-break: keep-all; transition: opacity 400ms ease-out, background-color 300ms ease-out; cursor: pointer; will-change: transform; pointer-events: auto; }
 .sky-city-label.is-on { background: rgba(44, 44, 110, 0.85); }
-.sky-city-label.is-dim { opacity: 0.35; }
+.sky-city-label.is-dim { opacity: 0.55; }
+/* 모바일에서 과목을 고르면 아래쪽 포스터 칸 위로는 이름표를 보이지 않는다 */
+.sky-city-labels-top { clip-path: inset(56px 0 61% 0); }
 .sky-city-name { font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif; font-size: 16px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
 .sky-city-count { font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif; font-size: 13px; line-height: 1.35; white-space: nowrap; color: #ffe3a1; }
 .sky-city-label:focus-visible { outline: 2px solid rgba(255, 227, 161, 0.9); outline-offset: 2px; border-radius: 6px; }
