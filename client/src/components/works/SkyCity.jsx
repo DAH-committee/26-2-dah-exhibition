@@ -25,24 +25,12 @@ const lerp = (a, b, t) => a + (b - a) * t
 
 // 카메라: 땅 위 초점(cx, cy), 숙임 tilt(도), 방향 head(도), 확대 zoom
 function overview(t, mouse, still, mobile) {
-  const a = still ? 0 : t * 0.018
   if (mobile) {
     // 모바일: 사진을 90도 돌려 세로로 세우고, 거의 바로 위에서 내려다본다
-    return {
-      cx: GW * 0.5 + (still ? 0 : Math.sin(a) * 30),
-      cy: GH * 0.5 + (still ? 0 : Math.cos(a * 0.8) * 20),
-      tilt: 20,
-      head: 90 + (still ? 0 : Math.sin(a * 0.7) * 2),
-      zoom: 0.245,
-    }
+    return { cx: GW * 0.5, cy: GH * 0.5, tilt: 20, head: 90, zoom: 0.245 }
   }
-  return {
-    cx: GW * 0.53 + (still ? 0 : Math.sin(a) * 60) + mouse.x * 40,
-    cy: GH * 0.56 + (still ? 0 : Math.cos(a * 0.8) * 30) + mouse.y * 26,
-    tilt: 52 + mouse.y * 2,
-    head: (still ? 0 : Math.sin(a * 0.7) * 3) + mouse.x * 1.5,
-    zoom: 0.5,
-  }
+  // 지도는 움직이지 않는다
+  return { cx: GW * 0.53, cy: GH * 0.56, tilt: 50, head: 0, zoom: 0.5 }
 }
 function closeUp(spot, from, mobile) {
   return mobile
@@ -84,7 +72,16 @@ export default function SkyCity({ groups, selected, onSelect }) {
   const spots = useMemo(
     () => groups.map((g, i) => {
       const [u, v] = SPOTS[i % SPOTS.length]
-      return { ...g, x: u * GW, y: v * GH }
+      const rnd = seeded(`lights-${g.subject.id}`)
+      const n = g.works.length
+      const R = 46 + Math.sqrt(n) * 30
+      // 집 불빛: 작품 하나에 불빛 하나. 지역 가운데를 둘러 고르게 흩어 놓는다(해바라기 배치)
+      const lights = g.works.map((w, k) => {
+        const a = k * 2.39996 + rnd() * 0.5
+        const r = R * Math.sqrt((k + 0.6) / n) * (0.85 + rnd() * 0.3)
+        return { w, x: u * GW + Math.cos(a) * r, y: v * GH + Math.sin(a) * r * 0.9, s: 0.85 + rnd() * 0.35 }
+      })
+      return { ...g, x: u * GW, y: v * GH, R, lights }
     }),
     [groups],
   )
@@ -115,7 +112,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
     s.dir = spots[i].x > from.cx ? 1 : -1
     s.sel = i
     s.start = now
-    s.mode = instant || reduced() ? 'close' : 'going'
+    s.mode = 'close'
     setPhase(s.mode)
   }, [spots, mobile])
   const goBack = useCallback(() => {
@@ -124,8 +121,8 @@ export default function SkyCity({ groups, selected, onSelect }) {
     s.from = s.cam
     s.start = performance.now()
     s.dir = -s.dir
-    s.mode = reduced() ? 'overview' : 'back'
-    if (s.mode === 'overview') s.sel = -1
+    s.mode = 'overview'
+    s.sel = -1
     setPhase(s.mode)
   }, [])
 
@@ -147,14 +144,12 @@ export default function SkyCity({ groups, selected, onSelect }) {
       if (s.mode === 'going' || s.mode === 'back') {
         const dur = s.mode === 'going' ? 2000 : 1700
         const k = Math.min(1, (now - s.start) / dur)
-        cam = s.mode === 'going' ? blend(s.from, s.to, k, s.dir) : blend(s.from, ov, k, s.dir)
+        cam = ov
         if (k >= 1) {
           s.mode = s.mode === 'going' ? 'close' : 'overview'
           if (s.mode === 'overview') s.sel = -1
           setPhase(s.mode)
         }
-      } else if (s.mode === 'close') {
-        cam = { ...s.to, head: s.to.head + Math.sin(t * 0.25) * 0.6 }
       }
       s.cam = cam
       const el = stage.current
@@ -167,9 +162,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
         el.style.setProperty('--head', `${-cam.head}deg`)
         el.style.setProperty('--inv', String(1 / cam.zoom))
         el.style.setProperty('--t', String(t))
-        // 구름은 천천히 흐르고, 가까이 내려갈수록 옅어진다
-        const fade = clamp((1.3 - cam.zoom) / 0.8, 0.15, 1)
-        el.style.setProperty('--cloud', String(fade))
+        el.style.setProperty('--cloud', '1')
         // 이름표 자리: 불빛 번짐 상자의 화면 가운데
         const B = box.getBoundingClientRect()
         const pos = halos.current.map((h, i) => {
@@ -178,7 +171,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
           const r = h.getBoundingClientRect()
           const w = lab.offsetWidth
           const hh = lab.offsetHeight
-          return { i, lab, w, h: hh, x: r.left + r.width / 2 - B.left - w / 2, y: r.top + r.height / 2 - B.top - hh }
+          return { i, lab, w, h: hh, x: r.left + r.width / 2 - B.left - w / 2, y: r.top + r.height * 0.3 - B.top - hh }
         }).filter(Boolean)
         // 겹치는 이름표는 위에서부터 차례로 아래로 비켜 선다(화면 안에서 4px 띄움)
         pos.sort((p, q) => p.y - q.y)
@@ -199,11 +192,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
   }, [mobile])
 
   // 마우스: 창밖을 보듯 시선이 살짝 따라온다
-  const onMove = e => {
-    if (mobile) return
-    const r = wrap.current.getBoundingClientRect()
-    st.current.mouse = { x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 }
-  }
+  const onMove = () => {}
 
   // Esc: 가까이 내려가 있으면 전체 보기로(페이지 Esc보다 먼저 받는다)
   useEffect(() => {
@@ -243,10 +232,19 @@ export default function SkyCity({ groups, selected, onSelect }) {
               key={`g${s.subject.id}`}
               ref={el => { halos.current[i] = el }}
               aria-hidden="true"
-              className={`sky-city-halo ${hover === i || selIndex === i ? 'is-on' : ''}`}
-              style={{ left: s.x, top: s.y }}
+              className={`sky-city-halo ${hover === i || selIndex === i ? 'is-on' : ''} ${selIndex >= 0 && selIndex !== i ? 'is-dim' : ''}`}
+              style={{ left: s.x, top: s.y, width: s.R * 4, height: s.R * 4 }}
             />
           ))}
+          {/* 집 불빛: 과목마다 제출한 작품 수만큼 */}
+          {spots.map((s, i) => s.lights.map((L, k) => (
+            <span
+              key={`l${s.subject.id}${k}`}
+              aria-hidden="true"
+              className={`sky-city-light ${hover === i || selIndex === i ? 'is-on' : ''} ${selIndex >= 0 && selIndex !== i ? 'is-dim' : ''}`}
+              style={{ left: L.x, top: L.y, '--s': L.s, '--k': k }}
+            />
+          )))}
           {/* 구름: 땅보다 위(카메라 쪽)에 떠 있다 */}
           {clouds.map(c => (
             <img
@@ -275,10 +273,10 @@ export default function SkyCity({ groups, selected, onSelect }) {
             onPointerLeave={() => setHover(h => (h === i ? null : h))}
             onFocus={() => setHover(i)}
             onBlur={() => setHover(h => (h === i ? null : h))}
-            className={`sky-city-label ${hover === i ? 'is-on' : ''} ${over ? '' : 'is-hidden'}`}
+            className={`sky-city-label ${hover === i || selIndex === i ? 'is-on' : ''} ${selIndex >= 0 && selIndex !== i ? 'is-dim' : ''}`}
           >
             <span className="sky-city-name">{kr(s.subject.name)}</span>
-            <span className="sky-city-count">{s.works.length}</span>
+            <span className="sky-city-count">작품 {s.works.length}</span>
           </button>
         ))}
       </div>
