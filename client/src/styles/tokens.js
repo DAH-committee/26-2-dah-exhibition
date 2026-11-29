@@ -30,6 +30,7 @@ export const type = {
   word: { fontFamily: font.sans, fontWeight: 500, fontSize: 'clamp(52px, 8.9vw, 128px)', lineHeight: '1', letterSpacing: '0.02em', textTransform: 'uppercase' },
   pageTitle: { fontFamily: font.sans, fontWeight: 500, fontSize: 'clamp(40px, 6.2vw, 96px)', lineHeight: '1', letterSpacing: '0.02em', textTransform: 'uppercase' }, // 홈 제목과 같은 굵기
   caseTitle: { fontFamily: font.sans, fontWeight: 500, fontSize: 'clamp(30px, 4.6vw, 72px)', lineHeight: '1.2', letterSpacing: '-0.02em' },
+  workTitle: { fontFamily: font.body, fontWeight: 600, fontSize: 'clamp(26px, 2.6vw, 40px)', lineHeight: '1.4', letterSpacing: '-0.02em' }, // 작품 상세 오른쪽 단 제목
   date: { fontFamily: font.sans, fontWeight: 300, fontSize: 'clamp(28px, 3.4vw, 48px)', lineHeight: '1', letterSpacing: '0' },
   lead: { fontFamily: font.body, fontWeight: 300, fontSize: 'clamp(22px, 2.5vw, 34px)', lineHeight: '1.55', letterSpacing: '-0.02em' },
   serifLine: { fontFamily: font.serifKo, fontWeight: 400, fontSize: 'clamp(18px, 1.67vw, 24px)', lineHeight: '1.7', letterSpacing: '-0.01em' },

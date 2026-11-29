@@ -10,16 +10,10 @@ import App from './App'
 import { ExhibitionProvider } from './data/useExhibition'
 import { SkyProvider } from './sky/SkyProvider'
 import './index.css'
-import Gate, { isUnlocked } from './Gate'
 
 if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'
 
-// 공개 전 잠금. 공개할 때 false로 바꾼다
-const LOCKED = true
-
 function Root() {
-  const [open, setOpen] = React.useState(() => !LOCKED || isUnlocked())
-  if (!open) return <Gate onUnlock={() => setOpen(true)} />
   return (
     <BrowserRouter>
       <ExhibitionProvider>

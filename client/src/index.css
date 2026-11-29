@@ -170,3 +170,8 @@ img { display: block; max-width: 100%; }
   .lines-2 { -webkit-line-clamp: 2; line-clamp: 2; min-height: 2lh; max-height: 2lh; }
   .lines-3 { -webkit-line-clamp: 3; line-clamp: 3; min-height: 3lh; max-height: 3lh; }
 }
+
+/* 작품 이미지 캐러셀: 다음 장이 부드럽게 나타난다 */
+@keyframes work-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.fade-in { animation: work-fade-in 260ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }

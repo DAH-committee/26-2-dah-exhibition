@@ -1,19 +1,71 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import Page from '../components/Page'
 import SkyLink from '../components/SkyLink'
 import Lightbox from '../components/Lightbox'
 import { useExhibition } from '../data/useExhibition'
-import { useSky } from '../sky/SkyProvider'
-import { posterOf, thumbOf } from '../utils'
 
-// 첫 화면 아래 한 줄: 개인 작품은 이름, 팀 작품은 팀명
+// 제목 아래 한 줄: 개인 작품은 이름, 팀 작품은 팀명
 const byline = w => (w.members.length > 1 ? w.author : w.members[0]?.name || w.author) || ''
+
+// 작품 이미지. 한 장이면 그대로, 여러 장이면 한 장씩 넘겨 본다(버튼, 좌우 방향키, 밀어서 넘기기).
+// 틀은 이미지 크기에 딱 맞춰 둘레에 빈 여백이 생기지 않게 한다
+function Carousel({ pages, title, onZoom }) {
+  const [at, setAt] = useState(0)
+  const touch = useRef(null)
+  const many = pages.length > 1
+  const go = useCallback(d => setAt(i => (i + d + pages.length) % pages.length), [pages.length])
+  useEffect(() => setAt(0), [pages])
+  useEffect(() => {
+    if (!many) return undefined
+    const key = e => {
+      if (e.target.closest?.('input, textarea')) return
+      if (e.key === 'ArrowLeft') go(-1)
+      if (e.key === 'ArrowRight') go(1)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [many, go])
+  if (!pages.length) return null
+  const src = pages[at]
+  return (
+    <figure className="flex flex-col items-center gap-s3 md:items-start">
+      <button
+        type="button"
+        onClick={() => onZoom(src)}
+        onTouchStart={e => { touch.current = e.touches[0].clientX }}
+        onTouchEnd={e => {
+          if (touch.current == null || !many) return
+          const dx = e.changedTouches[0].clientX - touch.current
+          touch.current = null
+          if (Math.abs(dx) > 40) { e.preventDefault(); go(dx < 0 ? 1 : -1) }
+        }}
+        className="block w-fit max-w-full overflow-hidden rounded shadow-e2"
+        aria-label={`${title} 이미지 ${at + 1} 크게 보기`}
+      >
+        <img
+          key={src}
+          src={src}
+          alt={`${title} 이미지 ${at + 1}`}
+          decoding="async"
+          className="fade-in block h-auto max-h-[calc(100svh-var(--top-bar)-120px)] w-auto max-w-full"
+        />
+      </button>
+      {many && (
+        <figcaption className="flex items-center gap-s2">
+          <button type="button" onClick={() => go(-1)} className="glass btn-soft fg !px-[10px]" aria-label="이전 이미지"><ChevronLeft size={18} aria-hidden="true" /></button>
+          <span className="t-num fg-soft min-w-[52px] text-center" aria-live="polite">{at + 1} / {pages.length}</span>
+          <button type="button" onClick={() => go(1)} className="glass btn-soft fg !px-[10px]" aria-label="다음 이미지"><ChevronRight size={18} aria-hidden="true" /></button>
+        </figcaption>
+      )}
+    </figure>
+  )
+}
 
 export default function WorkDetailPage() {
   const { id } = useParams()
   const { works, loaded } = useExhibition()
-  const { ui } = useSky()
   const [zoom, setZoom] = useState(null)
   const close = useCallback(() => setZoom(null), [])
   const index = works.findIndex(w => w.id === id)
@@ -30,36 +82,21 @@ export default function WorkDetailPage() {
     )
   }
 
-  const next = works[(index + 1) % works.length]
-  const poster = posterOf(work)
   const pages = work.pages
 
   return (
     <Page title={work.title} className="pb-s10">
-      {/* 첫 화면: 포스터를 흐리게 깔고 가운데에 작품명(보고서 사례 페이지 첫 화면 구조) */}
-      <section className="relative flex min-h-[100svh] flex-col items-center justify-center overflow-hidden page-x text-center">
-        {poster && (
-          <div aria-hidden="true" className="absolute inset-0 -z-10">
-            <img src={thumbOf(poster)} alt="" className="h-full w-full scale-110 object-cover blur-[14px]" />
-            <div className="absolute inset-0 bg-[rgba(9,18,42,0.55)]" />
-          </div>
-        )}
-        <h1 className="t-case-title balance max-w-[1100px] text-paper" style={{ textShadow: '0 2px 30px rgba(6, 12, 28, 0.35)' }}>
-          {work.title}
-        </h1>
-        <ul className="t-nav mt-s7 flex flex-wrap justify-center gap-x-s7 gap-y-s3 text-paper">
-          <li>{work.subjectName}</li>
-          {byline(work) && <li>{byline(work)}</li>}
-        </ul>
-        <p className="t-label absolute bottom-s7 left-1/2 hidden -translate-x-1/2 text-paper/80 md:block">SCROLL</p>
-      </section>
-
-      {/* 본문: 왼쪽 단(약 37%)에 작품 설명, 오른쪽 단(53% 지점부터)에 참여 학생과 정보 */}
-      <section className="page-x mt-s7 grid grid-cols-1 gap-s6 md:grid-cols-12 md:gap-x-s5">
-        <div className="md:col-span-5">
-          <p className="t-lead fg balance">{work.description}</p>
+      {/* 1학기처럼 들어오자마자 포스터와 정보를 함께 보여 준다. 왼쪽 단에 포스터와 나머지 이미지, 오른쪽 단에 제목과 정보 */}
+      <section className="page-x grid grid-cols-1 gap-s6 pt-[calc(var(--top-bar)+8px)] md:grid-cols-12 md:gap-x-s6 md:pt-[calc(var(--top-bar)+16px)]">
+        <div className="md:col-span-7">
+          <Carousel pages={pages} title={work.title} onZoom={setZoom} />
         </div>
-        <div className="flex flex-col gap-s5 md:col-span-5 md:col-start-7">
+        <div className="flex flex-col gap-s5 md:col-span-5 md:sticky md:top-[calc(var(--top-bar)+16px)] md:self-start">
+          <div className="flex flex-col gap-s2">
+            <h1 className="t-work-title fg balance">{work.title}</h1>
+            {byline(work) && <p className="t-subtitle fg-soft">{byline(work)}</p>}
+          </div>
+          {work.description && <p className="t-body fg">{work.description}</p>}
           <dl className="grid grid-cols-[72px_1fr] gap-x-s4 gap-y-s2">
             <dt className="t-label fg-soft pt-[3px]">과목</dt>
             <dd className="t-body fg">{work.subjectName}</dd>
@@ -81,7 +118,7 @@ export default function WorkDetailPage() {
             </dd>
             {work.links.length > 0 && (
               <>
-                <dt className="t-label fg-soft pt-[12px]">바로가기</dt>
+                <dt className="t-label fg-soft pt-[12px]">프로토타입</dt>
                 <dd className="flex flex-wrap gap-s2">
                   {work.links.map(l => (
                     <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="glass btn-soft t-small fg">
@@ -95,27 +132,8 @@ export default function WorkDetailPage() {
         </div>
       </section>
 
-      {pages.length > 0 && (
-        <section className={`page-x mt-s7 grid gap-s4 ${pages.length > 1 ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-12'}`} aria-label="작품 이미지">
-          {pages.map((src, i) => (
-            <button
-              key={src}
-              type="button"
-              onClick={() => setZoom(src)}
-              className={`glass lift block overflow-hidden p-s2 ${pages.length > 1 ? '' : 'md:col-span-7'}`}
-              aria-label={`${work.title} 이미지 ${i + 1} 크게 보기`}
-            >
-              <img src={src} alt={`${work.title} 이미지 ${i + 1}`} loading="lazy" decoding="async" className="w-full rounded" style={{ aspectRatio: '1 / 1.414', objectFit: 'cover' }} />
-            </button>
-          ))}
-        </section>
-      )}
-
-      <nav className={`fixed inset-x-0 bottom-0 z-chrome flex items-center justify-between py-s5 ui-fade ${ui ? '' : 'ui-hidden'}`} style={{ paddingLeft: 'var(--page-x)', paddingRight: 'calc(var(--page-x) + var(--gutter))' }} aria-label="작품 이동">
+      <nav className="page-x mt-s8" aria-label="작품 이동">
         <button type="button" className="t-label fg py-s2" onClick={() => document.getElementById('scroller')?.scrollTo({ top: 0, behavior: 'smooth' })}>BACK TO TOP</button>
-        {next && next.id !== work.id && (
-          <SkyLink to={`/works/${next.id}`} className="t-label fg py-s2" aria-label={`다음 작품 ${next.title}`}>NEXT WORK</SkyLink>
-        )}
       </nav>
       <Lightbox src={zoom} alt={work.title} onClose={close} />
     </Page>
