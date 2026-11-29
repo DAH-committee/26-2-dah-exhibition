@@ -182,7 +182,7 @@ p, dd { text-wrap: pretty; }
 .sky-city-stage { transform-origin: 0 0; transform-style: preserve-3d; will-change: transform; }
 .sky-city-ground { -webkit-mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, #000 55%, transparent 100%); }
 .sky-city-floor { position: absolute; pointer-events: none; background: radial-gradient(ellipse 50% 50% at 50% 50%, rgb(40, 44, 104) 0, rgb(40, 44, 104) 34%, rgba(46, 50, 116, 0.85) 52%, rgba(53, 58, 127, 0) 78%); }
-.sky-city-hit { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; cursor: pointer; }
+.sky-city-hit { position: absolute; transform: translate(-50%, -50%) translateZ(4px); border-radius: 50%; cursor: pointer; }
 .sky-city-hit.is-off { pointer-events: none; }
 .sky-city-label.is-hidden { opacity: 0; pointer-events: none; }
 /* 고른 과목 포스터: 데스크탑은 오른쪽 56%에 어둡게 깔고 격자, 모바일은 아래쪽 60% */
