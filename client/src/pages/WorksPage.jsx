@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Page from '../components/Page'
 import WorkCard from '../components/works/WorkCard'
-import Constellation from '../components/works/Constellation'
+import SkyCity from '../components/works/SkyCity'
 import { useExhibition } from '../data/useExhibition'
 
 const chip = active =>
@@ -14,15 +14,20 @@ export default function WorksPage() {
   const { works, subjects, loaded } = useExhibition()
   const [params, setParams] = useSearchParams()
   const subject = params.get('subject') ?? 'all'
-  const view = params.get('view') === 'stars' ? 'stars' : 'grid'
+  // 보기: 하늘(기본) 또는 격자. 마지막에 고른 보기를 기억한다
+  const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('dah262.worksView') : null
+  const view = params.get('view') === 'grid' ? 'grid' : params.get('view') === 'sky' ? 'sky' : saved === 'grid' ? 'grid' : 'sky'
 
   const groups = useMemo(
     () => subjects.map(s => ({ subject: s, works: works.filter(w => w.subjectId === s.id) })).filter(g => g.works.length),
     [works, subjects],
   )
   const shown = subject === 'all' ? works : works.filter(w => w.subjectId === subject)
-  const shownGroups = subject === 'all' ? groups : groups.filter(g => g.subject.id === subject)
 
+  const setView = v => {
+    try { localStorage.setItem('dah262.worksView', v) } catch { /* 기억 못 해도 된다 */ }
+    set('view', v)
+  }
   const set = (k, v) => {
     const next = new URLSearchParams(params)
     if (v === null) next.delete(k)
@@ -36,11 +41,11 @@ export default function WorksPage() {
         <div className="flex flex-wrap items-end justify-between gap-x-s7 gap-y-s3">
           <h1 className="t-case-title fg">Works</h1>
           <div className="flex items-center gap-s1" role="group" aria-label="보기 방식">
-            <button type="button" className={chip(view === 'grid')} aria-pressed={view === 'grid'} onClick={() => set('view', null)}>격자</button>
-            <button type="button" className={chip(view === 'stars')} aria-pressed={view === 'stars'} onClick={() => set('view', 'stars')}>별자리</button>
+            <button type="button" className={chip(view === 'sky')} aria-pressed={view === 'sky'} onClick={() => setView('sky')}>하늘</button>
+            <button type="button" className={chip(view === 'grid')} aria-pressed={view === 'grid'} onClick={() => setView('grid')}>격자</button>
           </div>
         </div>
-        <div className="no-scrollbar -mx-page mt-s4 overflow-x-auto px-page md:mx-0 md:overflow-visible md:px-0">
+        {view === 'grid' && <div className="no-scrollbar -mx-page mt-s4 overflow-x-auto px-page md:mx-0 md:overflow-visible md:px-0">
           <div className="flex w-max gap-s1 md:w-auto md:flex-wrap" role="group" aria-label="과목">
             <button type="button" className={chip(subject === 'all')} aria-pressed={subject === 'all'} onClick={() => set('subject', null)}>
               전체 <span className="t-num opacity-70">({works.length})</span>
@@ -57,16 +62,16 @@ export default function WorksPage() {
               </button>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
 
-      <div className="page-x mt-s5">
+      <div className={view === 'sky' ? 'mt-s3' : 'page-x mt-s5'}>
         {!loaded ? null : view === 'grid' ? (
           <ul className="grid grid-cols-2 gap-s3 md:grid-cols-3 md:gap-s4 lg:grid-cols-4 xl:grid-cols-6 3xl:grid-cols-7">
             {shown.map(w => <WorkCard key={w.id} work={w} />)}
           </ul>
         ) : (
-          <Constellation groups={shownGroups} />
+          <SkyCity groups={groups} selected={subject === 'all' ? null : subject} onSelect={id => set('subject', id)} />
         )}
       </div>
     </Page>

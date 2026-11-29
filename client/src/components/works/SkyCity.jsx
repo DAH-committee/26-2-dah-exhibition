@@ -1,0 +1,313 @@
+// SkyCity.jsx: 작품 목록 "하늘" 보기.
+// 밤에 높은 하늘에서 내려다본 실제 도시 불빛(NASA 우주정거장 사진 ISS064-E-40609, 2021. 3. 2. 서울)을 포스터 색으로 입히고,
+// 사이트 하늘과 같은 구름(cloud.webp)이 카메라와 땅 사이를 지나가게 한다. 불빛 하나하나가 집 한 채의 별이다.
+// 과목은 불빛이 모인 지역 13곳에 놓는다. 지역을 누르면 고개를 그쪽으로 먼저 돌린 뒤 구름을 뚫고 내려가 다가가고,
+// 그 과목 포스터가 아래에서 떠오른다. 돌아올 때는 다시 떠오르며 멀어진다(Esc, 전체 보기 버튼, 빈 곳 누르기).
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
+import { useSky } from '../../sky/SkyProvider'
+import { kr, posterOf, seeded, thumbOf } from '../../utils'
+
+// 땅 사진 크기(CSS px). 원본 4800 x 3200을 이 크기에 깔고 확대해도 선명하게 쓴다
+const GW = 3200
+const GH = 2133
+// 불빛이 모인 지역(사진 가로, 세로 비율). 아래(가까운 쪽)부터 앞 순서 과목을 놓고 뒤쪽 과목은 먼 쪽에 놓는다
+const SPOTS = [
+  [0.33, 0.75], [0.52, 0.77], [0.71, 0.73],
+  [0.21, 0.6], [0.41, 0.62], [0.61, 0.61], [0.8, 0.59],
+  [0.3, 0.46], [0.52, 0.47], [0.74, 0.45],
+  [0.4, 0.3], [0.58, 0.27], [0.75, 0.22],
+]
+const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+const lerp = (a, b, t) => a + (b - a) * t
+
+// 카메라: 땅 위 초점(cx, cy), 숙임 tilt(도), 방향 head(도), 확대 zoom
+function overview(t, mouse, still, mobile) {
+  const a = still ? 0 : t * 0.018
+  if (mobile) {
+    // 모바일: 사진을 90도 돌려 세로로 세우고, 거의 바로 위에서 내려다본다
+    return {
+      cx: GW * 0.5 + (still ? 0 : Math.sin(a) * 30),
+      cy: GH * 0.5 + (still ? 0 : Math.cos(a * 0.8) * 20),
+      tilt: 20,
+      head: 90 + (still ? 0 : Math.sin(a * 0.7) * 2),
+      zoom: 0.245,
+    }
+  }
+  return {
+    cx: GW * 0.53 + (still ? 0 : Math.sin(a) * 60) + mouse.x * 40,
+    cy: GH * 0.56 + (still ? 0 : Math.cos(a * 0.8) * 30) + mouse.y * 26,
+    tilt: 52 + mouse.y * 2,
+    head: (still ? 0 : Math.sin(a * 0.7) * 3) + mouse.x * 1.5,
+    zoom: 0.5,
+  }
+}
+function closeUp(spot, from, mobile) {
+  return mobile
+    ? { cx: spot.x + 80, cy: spot.y, tilt: 16, head: from.head, zoom: 0.8 }
+    : { cx: spot.x, cy: spot.y + 40, tilt: 30, head: from.head, zoom: 1.6 }
+}
+// 고개(head)는 앞 40%에서 먼저 돌리고, 확대와 숙임은 뒤에서 천천히. 가는 쪽으로 몸을 살짝 기울인다
+function blend(a, b, k, dir) {
+  const turn = ease(clamp(k / 0.42, 0, 1))
+  const move = ease(clamp((k - 0.08) / 0.92, 0, 1))
+  return {
+    cx: lerp(a.cx, b.cx, move),
+    cy: lerp(a.cy, b.cy, move),
+    tilt: lerp(a.tilt, b.tilt, move),
+    head: lerp(a.head, b.head, turn) + Math.sin(Math.PI * k) * 6 * dir,
+    zoom: a.zoom * Math.pow(b.zoom / a.zoom, move),
+  }
+}
+
+function useMobile() {
+  const q = '(max-width: 767px)'
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
+  useEffect(() => {
+    const mm = window.matchMedia(q)
+    const on = () => setM(mm.matches)
+    mm.addEventListener('change', on)
+    return () => mm.removeEventListener('change', on)
+  }, [])
+  return m
+}
+
+export default function SkyCity({ groups, selected, onSelect }) {
+  const { flyTo } = useSky()
+  const mobile = useMobile()
+  const wrap = useRef(null)
+  const stage = useRef(null)
+  const halos = useRef([])
+  const labels = useRef([])
+  const spots = useMemo(
+    () => groups.map((g, i) => {
+      const [u, v] = SPOTS[i % SPOTS.length]
+      return { ...g, x: u * GW, y: v * GH }
+    }),
+    [groups],
+  )
+  const clouds = useMemo(() => {
+    const rnd = seeded('sky-city-clouds')
+    return Array.from({ length: 11 }).map((_, i) => ({
+      x: rnd() * GW * 1.2 - GW * 0.1,
+      y: rnd() * GH * 1.1 - GH * 0.05,
+      z: 120 + rnd() * 520,
+      s: 900 + rnd() * 1300,
+      r: rnd() * 360,
+      o: 0.22 + rnd() * 0.3,
+      v: 6 + rnd() * 10,
+      i,
+    }))
+  }, [])
+  const st = useRef({ mode: 'overview', from: null, to: null, start: 0, dir: 1, cam: null, mouse: { x: 0, y: 0 }, sel: -1 })
+  const [phase, setPhase] = useState('overview')
+  const [hover, setHover] = useState(null)
+  const selIndex = selected ? spots.findIndex(s => s.subject.id === selected) : -1
+
+  const goTo = useCallback((i, instant = false) => {
+    const s = st.current
+    const now = performance.now()
+    const from = s.cam || overview(now / 1000, s.mouse, reduced(), mobile)
+    s.from = from
+    s.to = closeUp(spots[i], from, mobile)
+    s.dir = spots[i].x > from.cx ? 1 : -1
+    s.sel = i
+    s.start = now
+    s.mode = instant || reduced() ? 'close' : 'going'
+    setPhase(s.mode)
+  }, [spots, mobile])
+  const goBack = useCallback(() => {
+    const s = st.current
+    if (s.mode === 'overview' || s.mode === 'back') return
+    s.from = s.cam
+    s.start = performance.now()
+    s.dir = -s.dir
+    s.mode = reduced() ? 'overview' : 'back'
+    if (s.mode === 'overview') s.sel = -1
+    setPhase(s.mode)
+  }, [])
+
+  useEffect(() => {
+    const s = st.current
+    if (selIndex >= 0 && (s.sel !== selIndex || s.mode === 'overview' || s.mode === 'back')) goTo(selIndex, !s.cam)
+    if (selIndex < 0 && s.sel >= 0) goBack()
+  }, [selIndex, goTo, goBack])
+
+  // 매 프레임 카메라를 계산해 무대(stage)의 변형과 CSS 변수만 바꾼다(React 다시 그리기 없음)
+  useEffect(() => {
+    let raf = 0
+    const still = reduced()
+    const frame = now => {
+      const s = st.current
+      const t = now / 1000
+      const ov = overview(t, s.mouse, still, mobile)
+      let cam = ov
+      if (s.mode === 'going' || s.mode === 'back') {
+        const dur = s.mode === 'going' ? 2000 : 1700
+        const k = Math.min(1, (now - s.start) / dur)
+        cam = s.mode === 'going' ? blend(s.from, s.to, k, s.dir) : blend(s.from, ov, k, s.dir)
+        if (k >= 1) {
+          s.mode = s.mode === 'going' ? 'close' : 'overview'
+          if (s.mode === 'overview') s.sel = -1
+          setPhase(s.mode)
+        }
+      } else if (s.mode === 'close') {
+        cam = { ...s.to, head: s.to.head + Math.sin(t * 0.25) * 0.6 }
+      }
+      s.cam = cam
+      const el = stage.current
+      const box = wrap.current
+      if (el && box) {
+        const W = box.clientWidth
+        const H = box.clientHeight
+        el.style.transform = `translate3d(${W / 2}px, ${H * (mobile ? 0.46 : 0.56)}px, 0) rotateX(${cam.tilt}deg) rotateZ(${cam.head}deg) scale(${cam.zoom}) translate3d(${-cam.cx}px, ${-cam.cy}px, 0)`
+        el.style.setProperty('--tilt', `${-cam.tilt}deg`)
+        el.style.setProperty('--head', `${-cam.head}deg`)
+        el.style.setProperty('--inv', String(1 / cam.zoom))
+        el.style.setProperty('--t', String(t))
+        // 구름은 천천히 흐르고, 가까이 내려갈수록 옅어진다
+        const fade = clamp((1.3 - cam.zoom) / 0.8, 0.15, 1)
+        el.style.setProperty('--cloud', String(fade))
+        // 이름표 자리: 불빛 번짐 상자의 화면 가운데
+        const B = box.getBoundingClientRect()
+        const pos = halos.current.map((h, i) => {
+          const lab = labels.current[i]
+          if (!h || !lab) return null
+          const r = h.getBoundingClientRect()
+          const w = lab.offsetWidth
+          const hh = lab.offsetHeight
+          return { i, lab, w, h: hh, x: r.left + r.width / 2 - B.left - w / 2, y: r.top + r.height / 2 - B.top - hh }
+        }).filter(Boolean)
+        // 겹치는 이름표는 위에서부터 차례로 아래로 비켜 선다(화면 안에서 4px 띄움)
+        pos.sort((p, q) => p.y - q.y)
+        for (let k = 0; k < pos.length; k++) {
+          const p = pos[k]
+          for (let j = 0; j < k; j++) {
+            const q = pos[j]
+            if (p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h + 4 && q.y < p.y + p.h) p.y = q.y + q.h + 4
+          }
+          p.x = clamp(p.x, 4, W - p.w - 4)
+          p.lab.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`
+        }
+      }
+      raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [mobile])
+
+  // 마우스: 창밖을 보듯 시선이 살짝 따라온다
+  const onMove = e => {
+    if (mobile) return
+    const r = wrap.current.getBoundingClientRect()
+    st.current.mouse = { x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 }
+  }
+
+  // Esc: 가까이 내려가 있으면 전체 보기로(페이지 Esc보다 먼저 받는다)
+  useEffect(() => {
+    const key = e => {
+      if (e.key !== 'Escape') return
+      const m = st.current.mode
+      if (m === 'close' || m === 'going') { e.preventDefault(); e.stopImmediatePropagation(); onSelect(null) }
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [onSelect])
+
+  const focus = selIndex >= 0 ? spots[selIndex] : null
+  const over = phase === 'overview'
+
+  return (
+    <div
+      ref={wrap}
+      className={`sky-city relative w-full select-none overflow-hidden ${mobile ? 'h-[calc(100svh-var(--top-bar)-96px)] min-h-[520px]' : 'h-[calc(100svh-var(--top-bar)-120px)] min-h-[560px]'}`}
+      onPointerMove={onMove}
+      onPointerLeave={() => { st.current.mouse = { x: 0, y: 0 } }}
+      onClick={e => { if (e.target === e.currentTarget && !over) onSelect(null) }}
+    >
+      <div className="sky-city-view absolute inset-0">
+        <div ref={stage} className="sky-city-stage absolute left-0 top-0" style={{ width: GW, height: GH }}>
+          <img
+            src="/earth/seoul-night.webp"
+            srcSet="/earth/seoul-night-1600.webp 1600w, /earth/seoul-night.webp 4800w"
+            sizes="3200px"
+            alt=""
+            draggable="false"
+            className="sky-city-ground absolute inset-0 h-full w-full"
+          />
+          {/* 지역 불빛 번짐(마우스를 올리거나 고르면 밝아진다) */}
+          {spots.map((s, i) => (
+            <span
+              key={`g${s.subject.id}`}
+              ref={el => { halos.current[i] = el }}
+              aria-hidden="true"
+              className={`sky-city-halo ${hover === i || selIndex === i ? 'is-on' : ''}`}
+              style={{ left: s.x, top: s.y }}
+            />
+          ))}
+          {/* 구름: 땅보다 위(카메라 쪽)에 떠 있다 */}
+          {clouds.map(c => (
+            <img
+              key={c.i}
+              src="/earth/cloud-soft.webp"
+              alt=""
+              aria-hidden="true"
+              draggable="false"
+              className="sky-city-cloud"
+              style={{ left: c.x, top: c.y, width: c.s, height: c.s, '--z': `${c.z}px`, '--r': `${c.r}deg`, '--o': c.o, '--v': c.v }}
+            />
+          ))}
+        </div>
+      </div>
+      {/* 과목 이름표: 땅의 불빛 자리를 따라 화면 위에 똑바로 선다 */}
+      <div className="absolute inset-0" aria-label="과목">
+        {spots.map((s, i) => (
+          <button
+            key={s.subject.id}
+            ref={el => { labels.current[i] = el }}
+            type="button"
+            tabIndex={over ? 0 : -1}
+            aria-label={`${s.subject.name}, 작품 ${s.works.length}점`}
+            onClick={e => { e.stopPropagation(); onSelect(s.subject.id) }}
+            onPointerEnter={() => setHover(i)}
+            onPointerLeave={() => setHover(h => (h === i ? null : h))}
+            onFocus={() => setHover(i)}
+            onBlur={() => setHover(h => (h === i ? null : h))}
+            className={`sky-city-label ${hover === i ? 'is-on' : ''} ${over ? '' : 'is-hidden'}`}
+          >
+            <span className="sky-city-name">{kr(s.subject.name)}</span>
+            <span className="sky-city-count">{s.works.length}</span>
+          </button>
+        ))}
+      </div>
+
+      {focus && phase === 'close' && (
+        <div className="sky-city-close absolute inset-x-0 bottom-0 flex flex-col gap-s4 pb-s6" onClick={e => e.stopPropagation()}>
+          <div className="flex items-center gap-s4 px-page">
+            <button type="button" onClick={() => onSelect(null)} className="glass btn-soft t-small fg gap-s2">
+              <ArrowLeft size={16} aria-hidden="true" /> 전체 보기
+            </button>
+            <h2 className="t-heading text-paper">
+              {focus.subject.name} <span className="t-num text-paper/70">{focus.works.length}</span>
+            </h2>
+          </div>
+          <ul className="no-scrollbar flex snap-x gap-s4 overflow-x-auto px-page pb-s2 pt-s2" style={{ scrollPaddingInline: "var(--page-x)" }} aria-label={`${focus.subject.name} 작품`}>
+            {focus.works.map((w, i) => (
+              <li key={w.id} className="sky-city-poster w-[clamp(132px,10vw,176px)] shrink-0 snap-start" style={{ '--i': i }}>
+                <a href={`/works/${w.id}`} onClick={e => { e.preventDefault(); flyTo(`/works/${w.id}`) }} className="lift group block">
+                  <span className="block overflow-hidden rounded shadow-e3" style={{ aspectRatio: '1 / 1.414' }}>
+                    <img src={thumbOf(posterOf(w))} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
+                  </span>
+                  <span className="sky-city-title t-small mt-s2 block text-paper lines-2">{kr(w.title)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="sky-city-credit t-label pointer-events-none absolute bottom-s3 right-page text-paper/55">사진: NASA, ISS064-E-40609 (2021. 3. 2. 서울)</p>
+    </div>
+  )
+}
