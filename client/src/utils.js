@@ -21,7 +21,7 @@ export function seeded(seedText) {
 const NB = '\u00a0'
 const one = t => t.length === 1 && /[가-힣]/.test(t)
 // 앞말에 기대는 의존 명사. 이 말은 앞 낱말에, 그 밖의 한 글자 낱말(갈, 할, 더 같은 꾸밈말)은 뒤 낱말에 붙인다
-const DEP = new Set(['수', '리', '것', '때', '등', '줄', '뿐', '듯', '채', '척', '데', '번', '중', '안', '쪽'])
+const DEP = new Set(['수', '리', '것', '때', '등', '줄', '뿐', '듯', '채', '척', '데', '번', '중', '안', '쪽', '속', '위', '앞', '뒤', '밖', '옆', '간'])
 export function kr(text) {
   if (!text || typeof text !== 'string') return text
   // 낱말에 바로 붙은 괄호 앞에서는 줄을 끊지 않는다(예: 혼(魂))
