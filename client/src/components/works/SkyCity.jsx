@@ -251,7 +251,9 @@ export default function SkyCity({ groups, selected, onSelect }) {
         el.style.setProperty('--head', `${-cam.head}deg`)
         el.style.setProperty('--inv', String(1 / cam.zoom))
         el.style.setProperty('--t', String(t))
-        el.style.setProperty('--cloud', '1')
+        // 구름은 다가갈수록 걷혀 고른 지역 불빛이 또렷해진다
+        const cloud = mobile ? clamp((0.8 - cam.zoom) / 0.5, 0.08, 1) : clamp((1.25 - cam.zoom) / 0.7, 0.08, 1)
+        el.style.setProperty('--cloud', String(cloud))
         // 이름표 자리: 불빛 번짐 상자의 화면 가운데
         const B = box.getBoundingClientRect()
         const pos = halos.current.map((h, i) => {
