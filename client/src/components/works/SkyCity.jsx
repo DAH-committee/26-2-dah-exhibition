@@ -68,20 +68,15 @@ export default function SkyCity({ groups, selected, onSelect }) {
   const wrap = useRef(null)
   const stage = useRef(null)
   const halos = useRef([])
+  const ground = useRef(null)
+  const photo = useRef(null)
   const labels = useRef([])
   const spots = useMemo(
     () => groups.map((g, i) => {
       const [u, v] = SPOTS[i % SPOTS.length]
-      const rnd = seeded(`lights-${g.subject.id}`)
-      const n = g.works.length
-      const R = 46 + Math.sqrt(n) * 30
-      // 집 불빛: 작품 하나에 불빛 하나. 지역 가운데를 둘러 고르게 흩어 놓는다(해바라기 배치)
-      const lights = g.works.map((w, k) => {
-        const a = k * 2.39996 + rnd() * 0.5
-        const r = R * Math.sqrt((k + 0.6) / n) * (0.85 + rnd() * 0.3)
-        return { w, x: u * GW + Math.cos(a) * r, y: v * GH + Math.sin(a) * r * 0.9, s: 0.85 + rnd() * 0.35 }
-      })
-      return { ...g, x: u * GW, y: v * GH, R, lights }
+      // 불빛이 살아나는 반경: 작품이 많을수록 넓다(1점 70, 10점 약 190)
+      const R = 32 + Math.sqrt(g.works.length) * 50
+      return { ...g, x: u * GW, y: v * GH, R }
     }),
     [groups],
   )
@@ -132,6 +127,64 @@ export default function SkyCity({ groups, selected, onSelect }) {
     if (selIndex < 0 && s.sel >= 0) goBack()
   }, [selIndex, goTo, goBack])
 
+  // 땅 그리기: 사진 전체는 깊은 밤으로 누르고, 과목 지역만 실제 불빛이 살아난다. 고르거나 마우스를 올린 곳은 더 밝다
+  const paint = useCallback(() => {
+    const cv = ground.current
+    const img = photo.current
+    if (!cv || !img || !img.complete) return
+    const S = 0.75 // 캔버스 해상도(땅 CSS 크기 대비)
+    const w = Math.round(GW * S)
+    const h = Math.round(GH * S)
+    if (cv.width !== w) { cv.width = w; cv.height = h }
+    const ctx = cv.getContext('2d')
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 1
+    ctx.drawImage(img, 0, 0, w, h)
+    ctx.fillStyle = 'rgba(8, 11, 34, 0.86)'
+    ctx.fillRect(0, 0, w, h)
+    const tmp = document.createElement('canvas')
+    const tctx = tmp.getContext('2d')
+    spots.forEach((sp, i) => {
+      const boost = hover === i || selIndex === i ? 1 : selIndex >= 0 ? 0.35 : 0.78
+      const R = sp.R * S * (hover === i || selIndex === i ? 1.18 : 1)
+      const cx = sp.x * S
+      const cy = sp.y * S
+      const d = Math.ceil(R * 2)
+      tmp.width = d
+      tmp.height = d
+      tctx.globalCompositeOperation = 'source-over'
+      tctx.clearRect(0, 0, d, d)
+      tctx.drawImage(img, ((cx - R) / w) * img.naturalWidth, ((cy - R) / h) * img.naturalHeight, (d / w) * img.naturalWidth, (d / h) * img.naturalHeight, 0, 0, d, d)
+      tctx.globalCompositeOperation = 'destination-in'
+      const g = tctx.createRadialGradient(R, R, 0, R, R, R)
+      g.addColorStop(0, 'rgba(0,0,0,1)')
+      g.addColorStop(0.55, 'rgba(0,0,0,0.85)')
+      g.addColorStop(1, 'rgba(0,0,0,0)')
+      tctx.fillStyle = g
+      tctx.fillRect(0, 0, d, d)
+      ctx.globalAlpha = boost
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.drawImage(tmp, cx - R, cy - R)
+      if (boost >= 1) {
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = 0.45
+        ctx.drawImage(tmp, cx - R, cy - R)
+      }
+    })
+    ctx.globalAlpha = 1
+    ctx.globalCompositeOperation = 'source-over'
+  }, [spots, hover, selIndex])
+  useEffect(() => {
+    if (!photo.current) {
+      const img = new Image()
+      img.decoding = 'async'
+      img.src = window.innerWidth < 768 ? '/earth/seoul-night-1600.webp' : '/earth/seoul-night.webp'
+      img.onload = () => paint()
+      photo.current = img
+    }
+    paint()
+  }, [paint])
+
   // 매 프레임 카메라를 계산해 무대(stage)의 변형과 CSS 변수만 바꾼다(React 다시 그리기 없음)
   useEffect(() => {
     let raf = 0
@@ -171,9 +224,10 @@ export default function SkyCity({ groups, selected, onSelect }) {
           const r = h.getBoundingClientRect()
           const w = lab.offsetWidth
           const hh = lab.offsetHeight
-          return { i, lab, w, h: hh, x: r.left + r.width / 2 - B.left - w / 2, y: r.top + r.height * 0.3 - B.top - hh }
+          return { i, lab, w, h: hh, x: r.left + r.width / 2 - B.left - w / 2, y: r.top - B.top - hh - 6 }
         }).filter(Boolean)
         // 겹치는 이름표는 위에서부터 차례로 아래로 비켜 선다(화면 안에서 4px 띄움)
+        pos.forEach(p => { p.x = clamp(p.x, 4, W - p.w - 4) })
         pos.sort((p, q) => p.y - q.y)
         for (let k = 0; k < pos.length; k++) {
           const p = pos[k]
@@ -181,7 +235,6 @@ export default function SkyCity({ groups, selected, onSelect }) {
             const q = pos[j]
             if (p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h + 4 && q.y < p.y + p.h) p.y = q.y + q.h + 4
           }
-          p.x = clamp(p.x, 4, W - p.w - 4)
           p.lab.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`
         }
       }
@@ -218,33 +271,11 @@ export default function SkyCity({ groups, selected, onSelect }) {
     >
       <div className="sky-city-view absolute inset-0">
         <div ref={stage} className="sky-city-stage absolute left-0 top-0" style={{ width: GW, height: GH }}>
-          <img
-            src="/earth/seoul-night.webp"
-            srcSet="/earth/seoul-night-1600.webp 1600w, /earth/seoul-night.webp 4800w"
-            sizes="3200px"
-            alt=""
-            draggable="false"
-            className="sky-city-ground absolute inset-0 h-full w-full"
-          />
-          {/* 지역 불빛 번짐(마우스를 올리거나 고르면 밝아진다) */}
+          <canvas ref={ground} aria-hidden="true" className="sky-city-ground absolute inset-0 h-full w-full" />
+          {/* 이름표 자리 계산용 표식(보이지 않음): 불빛 지역 위쪽 가장자리 */}
           {spots.map((s, i) => (
-            <span
-              key={`g${s.subject.id}`}
-              ref={el => { halos.current[i] = el }}
-              aria-hidden="true"
-              className={`sky-city-halo ${hover === i || selIndex === i ? 'is-on' : ''} ${selIndex >= 0 && selIndex !== i ? 'is-dim' : ''}`}
-              style={{ left: s.x, top: s.y, width: s.R * 4, height: s.R * 4 }}
-            />
+            <span key={`a${s.subject.id}`} ref={el => { halos.current[i] = el }} aria-hidden="true" className="sky-city-anchor" style={{ left: s.x, top: s.y - s.R * 0.7 }} />
           ))}
-          {/* 집 불빛: 과목마다 제출한 작품 수만큼 */}
-          {spots.map((s, i) => s.lights.map((L, k) => (
-            <span
-              key={`l${s.subject.id}${k}`}
-              aria-hidden="true"
-              className={`sky-city-light ${hover === i || selIndex === i ? 'is-on' : ''} ${selIndex >= 0 && selIndex !== i ? 'is-dim' : ''}`}
-              style={{ left: L.x, top: L.y, '--s': L.s, '--k': k }}
-            />
-          )))}
           {/* 구름: 땅보다 위(카메라 쪽)에 떠 있다 */}
           {clouds.map(c => (
             <img
