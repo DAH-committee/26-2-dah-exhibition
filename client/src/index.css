@@ -180,20 +180,28 @@ p, dd { text-wrap: pretty; }
 /* 하늘 보기: 높은 하늘에서 내려다본 밤 도시와 그 사이를 지나는 구름 */
 .sky-city-view { perspective: 1100px; perspective-origin: 50% 28%; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 88%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 88%, transparent 100%); }
 .sky-city-stage { transform-origin: 0 0; transform-style: preserve-3d; will-change: transform; }
-.sky-city-ground { -webkit-mask-image: radial-gradient(ellipse 58% 56% at 50% 50%, #000 40%, transparent 100%); mask-image: radial-gradient(ellipse 58% 56% at 50% 50%, #000 40%, transparent 100%); }
+.sky-city-ground { -webkit-mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, #000 55%, transparent 100%); }
+.sky-city-floor { position: absolute; pointer-events: none; background: radial-gradient(ellipse 50% 50% at 50% 50%, rgb(40, 44, 104) 0, rgb(40, 44, 104) 34%, rgba(46, 50, 116, 0.85) 52%, rgba(53, 58, 127, 0) 78%); }
+.sky-city-hit { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; cursor: pointer; }
+.sky-city-hit.is-off { pointer-events: none; }
+.sky-city-label.is-hidden { opacity: 0; pointer-events: none; }
+/* 고른 과목 포스터: 데스크탑은 오른쪽 56%에 어둡게 깔고 격자, 모바일은 아래쪽 60% */
+.sky-city-panel { top: 0; right: 0; bottom: 0; width: 58%; padding: 56px var(--page-x) 0 96px; background: linear-gradient(to right, rgba(14, 16, 48, 0) 0, rgba(14, 16, 48, 0.55) 16%, rgba(14, 16, 48, 0.82) 40%, rgba(14, 16, 48, 0.88) 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 48px, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 48px, #000 calc(100% - 24px), transparent 100%); animation: sky-fade 500ms ease-out both; }
+.sky-city-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 1800px) { .sky-city-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .sky-city-panel { top: auto; left: 0; width: auto; height: 62%; padding: 56px var(--page-x) 0; background: linear-gradient(to bottom, rgba(14, 16, 48, 0) 0, rgba(14, 16, 48, 0.8) 16%, rgba(14, 16, 48, 0.9) 100%); } .sky-city-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sky-city-anchor { position: absolute; width: 2px; height: 2px; pointer-events: none; }
 .sky-city-cloud { position: absolute; transform: translate(-50%, -50%) translateZ(var(--z)) rotate(var(--r)); opacity: calc(var(--o) * var(--cloud, 1)); filter: brightness(0.5) sepia(0.2) hue-rotate(200deg) saturate(1.2); animation: sky-cloud-drift calc(var(--v) * 9s) ease-in-out infinite alternate; pointer-events: none; }
 @keyframes sky-cloud-drift { from { translate: -60px 0; } to { translate: 60px 30px; } }
-.sky-city-label { position: absolute; left: 0; top: 0; display: flex; align-items: baseline; justify-content: center; gap: 8px; white-space: nowrap; padding: 7px 12px; border-radius: 8px; background: rgba(30, 32, 84, 0.62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 6px 22px rgba(10, 12, 40, 0.3); color: #fff; text-align: center; word-break: keep-all; transition: opacity 400ms ease-out, background-color 300ms ease-out; cursor: pointer; will-change: transform; }
+.sky-city-label { position: absolute; left: 0; top: 0; display: flex; align-items: baseline; justify-content: center; gap: 8px; white-space: nowrap; padding: 7px 12px; border-radius: 8px; background: rgba(30, 32, 84, 0.62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 6px 22px rgba(10, 12, 40, 0.3); color: #fff; text-align: center; word-break: keep-all; transition: opacity 400ms ease-out, background-color 300ms ease-out; cursor: pointer; will-change: transform; pointer-events: auto; }
 .sky-city-label.is-on { background: rgba(44, 44, 110, 0.85); }
 .sky-city-label.is-dim { opacity: 0.35; }
 .sky-city-name { font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif; font-size: 16px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
 .sky-city-count { font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif; font-size: 13px; line-height: 1.35; white-space: nowrap; color: #ffe3a1; }
 .sky-city-label:focus-visible { outline: 2px solid rgba(255, 227, 161, 0.9); outline-offset: 2px; border-radius: 6px; }
-.sky-city-close { background: linear-gradient(to bottom, rgba(12, 17, 54, 0), rgba(12, 17, 54, 0.72) 28%, rgba(12, 17, 54, 0.9)); padding-top: 72px; animation: sky-fade 500ms ease-out both; }
 .sky-city-poster { animation: sky-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 60ms + 120ms); }
 .sky-city-title { overflow-wrap: normal; word-break: keep-all; }
 @keyframes sky-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sky-rise { from { opacity: 0; transform: translateY(36px); } to { opacity: 1; transform: translateY(0); } }
-@media (max-width: 767px) { .sky-city-name { font-size: 13px; } .sky-city-label { min-height: 36px; align-items: center; padding: 0 10px; } .sky-city-close { padding-top: 48px; } .sky-city-poster { width: 42vw; max-width: 180px; } }
-@media (prefers-reduced-motion: reduce) { .sky-city-cloud, .sky-city-close, .sky-city-poster { animation: none; } }
+@media (max-width: 767px) { .sky-city-name { font-size: 13px; } .sky-city-label { min-height: 36px; align-items: center; padding: 0 10px; } }
+@media (prefers-reduced-motion: reduce) { .sky-city-cloud, .sky-city-panel, .sky-city-poster { animation: none; } }

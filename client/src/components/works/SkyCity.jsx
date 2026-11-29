@@ -32,10 +32,14 @@ function overview(t, mouse, still, mobile) {
   // 지도는 움직이지 않는다
   return { cx: GW * 0.53, cy: GH * 0.56, tilt: 50, head: 0, zoom: 0.5 }
 }
-function closeUp(spot, from, mobile) {
-  return mobile
-    ? { cx: spot.x + 80, cy: spot.y, tilt: 16, head: from.head, zoom: 0.8 }
-    : { cx: spot.x, cy: spot.y + 40, tilt: 30, head: from.head, zoom: 1.6 }
+// 고른 지역으로 다가간 카메라. 데스크탑은 지역이 화면 왼쪽 27% 자리에, 모바일은 위쪽 24% 자리에 온다(오른쪽, 아래쪽은 포스터 자리)
+function closeUp(spot, from, mobile, W, H, fit) {
+  if (mobile) {
+    const zoom = 0.72
+    return { cx: spot.x + (H * 0.24) / zoom, cy: spot.y, tilt: 12, head: from.head, zoom }
+  }
+  const zoom = 1.5
+  return { cx: spot.x + (W * 0.23) / (zoom * fit), cy: spot.y + 30, tilt: 34, head: from.head, zoom }
 }
 // 고개(head)는 앞 40%에서 먼저 돌리고, 확대와 숙임은 뒤에서 천천히. 가는 쪽으로 몸을 살짝 기울인다
 function blend(a, b, k, dir) {
@@ -46,7 +50,7 @@ function blend(a, b, k, dir) {
     cy: lerp(a.cy, b.cy, move),
     tilt: lerp(a.tilt, b.tilt, move),
     head: lerp(a.head, b.head, turn) + Math.sin(Math.PI * k) * 6 * dir,
-    zoom: a.zoom * Math.pow(b.zoom / a.zoom, move),
+    zoom: a.zoom * Math.pow(b.zoom / a.zoom, move * move * (3 - 2 * move)),
   }
 }
 
@@ -136,13 +140,17 @@ export default function SkyCity({ groups, selected, onSelect }) {
   const goTo = useCallback((i, instant = false) => {
     const s = st.current
     const now = performance.now()
+    const box = wrap.current
+    const W = box ? box.clientWidth : 1440
+    const H = box ? box.clientHeight : 800
+    const fit = mobile ? 1 : clamp(W / 1440, 0.85, 2.4)
     const from = s.cam || overview(now / 1000, s.mouse, reduced(), mobile)
     s.from = from
-    s.to = closeUp(spots[i], from, mobile)
+    s.to = closeUp(spots[i], from, mobile, W, H, fit)
     s.dir = spots[i].x > from.cx ? 1 : -1
     s.sel = i
     s.start = now
-    s.mode = 'close'
+    s.mode = instant || reduced() ? 'close' : 'going'
     setPhase(s.mode)
   }, [spots, mobile])
   const goBack = useCallback(() => {
@@ -151,8 +159,8 @@ export default function SkyCity({ groups, selected, onSelect }) {
     s.from = s.cam
     s.start = performance.now()
     s.dir = -s.dir
-    s.mode = 'overview'
-    s.sel = -1
+    s.mode = reduced() ? 'overview' : 'back'
+    if (s.mode === 'overview') s.sel = -1
     setPhase(s.mode)
   }, [])
 
@@ -220,22 +228,25 @@ export default function SkyCity({ groups, selected, onSelect }) {
       const ov = overview(t, s.mouse, still, mobile)
       let cam = ov
       if (s.mode === 'going' || s.mode === 'back') {
-        const dur = s.mode === 'going' ? 2000 : 1700
+        const dur = s.mode === 'going' ? 1600 : 1300
         const k = Math.min(1, (now - s.start) / dur)
-        cam = ov
+        cam = s.mode === 'going' ? blend(s.from, s.to, k, s.dir) : blend(s.from, ov, k, s.dir)
         if (k >= 1) {
           s.mode = s.mode === 'going' ? 'close' : 'overview'
           if (s.mode === 'overview') s.sel = -1
           setPhase(s.mode)
         }
       }
+      if (s.mode === 'close' && s.to) cam = s.to
       s.cam = cam
       const el = stage.current
       const box = wrap.current
       if (el && box) {
         const W = box.clientWidth
         const H = box.clientHeight
-        el.style.transform = `translate3d(${W / 2}px, ${H * (mobile ? 0.46 : 0.56)}px, 0) rotateX(${cam.tilt}deg) rotateZ(${cam.head}deg) scale(${cam.zoom}) translate3d(${-cam.cx}px, ${-cam.cy}px, 0)`
+        // 화면이 넓을수록 크게 보여 사진이 늘 화면 폭을 채운다(1440px 기준)
+        const fit = mobile ? 1 : clamp(W / 1440, 0.85, 2.4)
+        el.style.transform = `translate3d(${W / 2}px, ${H * (mobile ? 0.46 : 0.56)}px, 0) rotateX(${cam.tilt}deg) rotateZ(${cam.head}deg) scale(${cam.zoom * fit}) translate3d(${-cam.cx}px, ${-cam.cy}px, 0)`
         el.style.setProperty('--tilt', `${-cam.tilt}deg`)
         el.style.setProperty('--head', `${-cam.head}deg`)
         el.style.setProperty('--inv', String(1 / cam.zoom))
@@ -292,14 +303,28 @@ export default function SkyCity({ groups, selected, onSelect }) {
       className={`sky-city relative w-full select-none overflow-hidden ${mobile ? 'h-[calc(100svh-var(--top-bar)-64px)] min-h-[560px]' : 'h-[calc(100svh-var(--top-bar)-120px)] min-h-[560px]'}`}
       onPointerMove={onMove}
       onPointerLeave={() => { st.current.mouse = { x: 0, y: 0 } }}
-      onClick={e => { if (e.target === e.currentTarget && !over) onSelect(null) }}
+      onClick={() => { if (!over) onSelect(null) }}
     >
       <div className="sky-city-view absolute inset-0">
         <div ref={stage} className="sky-city-stage absolute left-0 top-0" style={{ width: GW, height: GH }}>
+          {/* 바닥: 사진보다 훨씬 넓게 깔아 어떤 화면 폭에서도 땅 끝이 보이지 않게 하고, 먼 곳은 하늘로 스며든다 */}
+          <span aria-hidden="true" className="sky-city-floor" style={{ left: -GW * 2, top: -GH * 2.6, width: GW * 5, height: GH * 5.2 }} />
           <canvas ref={ground} aria-hidden="true" className="sky-city-ground absolute inset-0 h-full w-full" />
           {/* 이름표 자리 계산용 표식(보이지 않음): 불빛 지역 위쪽 가장자리 */}
           {spots.map((s, i) => (
             <span key={`a${s.subject.id}`} ref={el => { halos.current[i] = el }} aria-hidden="true" className="sky-city-anchor" style={{ left: s.x, top: s.y - s.R * 0.7 }} />
+          ))}
+          {/* 빛나는 지역 자체도 누를 수 있다 */}
+          {spots.map((s, i) => (
+            <span
+              key={`h${s.subject.id}`}
+              aria-hidden="true"
+              className={`sky-city-hit ${over ? '' : 'is-off'}`}
+              style={{ left: s.x, top: s.y, width: s.R * 1.7, height: s.R * 1.7 }}
+              onClick={e => { e.stopPropagation(); onSelect(s.subject.id) }}
+              onPointerEnter={() => setHover(i)}
+              onPointerLeave={() => setHover(h => (h === i ? null : h))}
+            />
           ))}
           {/* 구름: 땅보다 위(카메라 쪽)에 떠 있다 */}
           {(mobile ? clouds.slice(0, 5) : clouds).map(c => (
@@ -316,7 +341,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
         </div>
       </div>
       {/* 과목 이름표: 땅의 불빛 자리를 따라 화면 위에 똑바로 선다 */}
-      <div className="absolute inset-0" aria-label="과목">
+      <div className="pointer-events-none absolute inset-0" aria-label="과목">
         {spots.map((s, i) => (
           <button
             key={s.subject.id}
@@ -329,7 +354,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
             onPointerLeave={() => setHover(h => (h === i ? null : h))}
             onFocus={() => setHover(i)}
             onBlur={() => setHover(h => (h === i ? null : h))}
-            className={`sky-city-label ${hover === i || selIndex === i ? 'is-on' : ''} ${selIndex >= 0 && selIndex !== i ? 'is-dim' : ''}`}
+            className={`sky-city-label ${hover === i ? 'is-on' : ''} ${over ? '' : 'is-hidden'}`}
           >
             <span className="sky-city-name">{s.subject.name}</span>
           </button>
@@ -337,18 +362,16 @@ export default function SkyCity({ groups, selected, onSelect }) {
       </div>
 
       {focus && phase === 'close' && (
-        <div className="sky-city-close absolute inset-x-0 bottom-0 flex flex-col gap-s4 pb-s6" onClick={e => e.stopPropagation()}>
-          <div className="flex items-center gap-s4 px-page">
+        <div className="sky-city-panel absolute flex flex-col" onClick={e => e.stopPropagation()}>
+          <div className="flex items-center gap-s4">
             <button type="button" onClick={() => onSelect(null)} className="glass btn-soft t-small fg gap-s2">
               <ArrowLeft size={16} aria-hidden="true" /> 전체 보기
             </button>
-            <h2 className="t-heading text-paper">
-              {focus.subject.name}
-            </h2>
+            <h2 className="t-heading text-paper">{focus.subject.name}</h2>
           </div>
-          <ul className="no-scrollbar flex snap-x gap-s4 overflow-x-auto px-page pb-s2 pt-s2" style={{ scrollPaddingInline: "var(--page-x)" }} aria-label={`${focus.subject.name} 작품`}>
+          <ul className="sky-city-grid no-scrollbar mt-s5 grid flex-1 content-start gap-x-s4 gap-y-s5 overflow-y-auto pb-s6" aria-label={`${focus.subject.name} 작품`}>
             {focus.works.map((w, i) => (
-              <li key={w.id} className="sky-city-poster w-[clamp(132px,10vw,176px)] shrink-0 snap-start" style={{ '--i': i }}>
+              <li key={w.id} className="sky-city-poster" style={{ '--i': i }}>
                 <a href={`/works/${w.id}`} onClick={e => { e.preventDefault(); flyTo(`/works/${w.id}`) }} className="lift group block">
                   <span className="block overflow-hidden rounded shadow-e3" style={{ aspectRatio: '1 / 1.414' }}>
                     <img src={thumbOf(posterOf(w))} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
