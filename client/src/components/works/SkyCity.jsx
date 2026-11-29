@@ -56,18 +56,15 @@ export function leftArea(W) {
   return { left: pageX, right, center: (pageX + right) / 2, width: right - pageX }
 }
 // 고개(head)는 앞 40%에서 먼저 돌리고, 확대와 숙임은 뒤에서 천천히. 가는 쪽으로 몸을 살짝 기울인다
-function blend(a, b, k, dir) {
-  const turn = ease(clamp(k / 0.42, 0, 1))
-  const move = ease(clamp((k - 0.12) / 0.88, 0, 1))
-  // 처음 15% 동안 살짝 물러섰다가(확대 0.9배) 뛰어든다
-  const back = Math.sin(Math.PI * clamp(k / 0.3, 0, 1)) * (1 - clamp(k / 0.3, 0, 1)) * 0.25
-  const z = a.zoom * Math.pow(b.zoom / a.zoom, move * move * (3 - 2 * move)) * (1 - back)
+function blend(a, b, k) {
+  // 한 번에 부드럽게: 모든 값이 같은 곡선(천천히 출발, 천천히 안착)을 따른다. 물러서기, 흔들기 없음
+  const m = ease(k)
   return {
-    cx: lerp(a.cx, b.cx, move),
-    cy: lerp(a.cy, b.cy, move),
-    tilt: lerp(a.tilt, b.tilt, move) + Math.sin(Math.PI * k) * 6,
-    head: lerp(a.head, b.head, turn) + Math.sin(Math.PI * k) * 9 * dir,
-    zoom: z,
+    cx: lerp(a.cx, b.cx, m),
+    cy: lerp(a.cy, b.cy, m),
+    tilt: lerp(a.tilt, b.tilt, m),
+    head: lerp(a.head, b.head, m),
+    zoom: a.zoom * Math.pow(b.zoom / a.zoom, m),
   }
 }
 
@@ -278,9 +275,9 @@ export default function SkyCity({ groups, selected, onSelect }) {
       const ov = overview(t, s.mouse, still, mobile)
       let cam = ov
       if (s.mode === 'going' || s.mode === 'back') {
-        const dur = s.mode === 'going' ? 1900 : 1400
+        const dur = s.mode === 'going' ? 1500 : 1300
         const k = Math.min(1, (now - s.start) / dur)
-        cam = s.mode === 'going' ? blend(s.from, s.to, k, s.dir) : blend(s.from, ov, k, s.dir)
+        cam = s.mode === 'going' ? blend(s.from, s.to, k) : blend(s.from, ov, k)
         if (k >= 1) {
           s.mode = s.mode === 'going' ? 'close' : 'overview'
           if (s.mode === 'overview') s.sel = -1
@@ -302,9 +299,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
         el.style.setProperty('--inv', String(1 / cam.zoom))
         el.style.setProperty('--t', String(t))
         // 구름은 다가갈수록 걷혀 고른 지역 불빛이 또렷해진다
-        let cloud = mobile ? clamp((0.8 - cam.zoom) / 0.5, 0.08, 1) : clamp((1.25 - cam.zoom) / 0.7, 0.08, 1)
-        // 뛰어드는 한가운데에서 구름이 짙게 스쳐 지나간다
-        if (s.mode === 'going') cloud = Math.max(cloud, Math.sin(Math.PI * Math.min(1, (now - s.start) / 1900)) * 1.6)
+        const cloud = mobile ? clamp((0.8 - cam.zoom) / 0.5, 0.08, 1) : clamp((1.25 - cam.zoom) / 0.7, 0.08, 1)
         el.style.setProperty('--cloud', String(cloud))
         // 고른 과목 이름: 불빛 한가운데. 글자가 포스터 칸이나 왼쪽 여백을 넘지 않게 왼쪽 빈 칸 안으로 묶는다
         if (focusRef.current && s.sel >= 0) {

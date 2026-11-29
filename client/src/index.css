@@ -218,3 +218,11 @@ p, dd { text-wrap: pretty; }
 @media (max-width: 767px), (max-width: 1099px) and (orientation: portrait) { .sky-city-name { font-size: 13px; } .sky-city-label { min-height: 36px; align-items: center; padding: 0 10px; } }
 @media (prefers-reduced-motion: reduce) { .sky-city-cloud, .sky-city-panel, .sky-city-poster { animation: none; } }
 @media (min-width: 600px) and (max-width: 1099px) and (orientation: portrait) { .sky-city-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* LUCID 역대 학생회 접기 */
+.lucid-fold { display: inline-flex; align-items: center; gap: 10px; padding: 6px 0; cursor: pointer; background: none; }
+.lucid-fold-icon { transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1); opacity: 0.7; }
+.lucid-fold[aria-expanded='true'] .lucid-fold-icon { transform: rotate(180deg); }
+.lucid-fold-body { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 500ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 400ms ease; }
+.lucid-fold-body.is-open { grid-template-rows: 1fr; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .lucid-fold-icon, .lucid-fold-body { transition: none; } }
