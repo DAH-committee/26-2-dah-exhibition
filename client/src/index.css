@@ -186,10 +186,12 @@ p, dd { text-wrap: pretty; }
 .sky-city-hit.is-off { pointer-events: none; }
 .sky-city-label.is-hidden { opacity: 0; pointer-events: none; }
 /* 고른 과목 포스터: 데스크탑은 오른쪽 56%에 어둡게 깔고 격자, 모바일은 아래쪽 60% */
-.sky-city-panel { top: 0; right: 0; bottom: 0; width: 58%; padding: 56px var(--page-x) 0 96px; background: linear-gradient(to right, rgba(14, 16, 48, 0) 0, rgba(14, 16, 48, 0.55) 16%, rgba(14, 16, 48, 0.82) 40%, rgba(14, 16, 48, 0.88) 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 48px, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 48px, #000 calc(100% - 24px), transparent 100%); animation: sky-fade 500ms ease-out both; }
+.sky-city-shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 900ms ease-out; background: linear-gradient(to right, rgba(12, 14, 44, 0) 22%, rgba(12, 14, 44, 0.42) 46%, rgba(12, 14, 44, 0.66) 70%, rgba(12, 14, 44, 0.72) 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 82%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 82%, transparent 100%); }
+.sky-city-shade.is-on { opacity: 1; }
+.sky-city-panel { top: 0; right: 0; bottom: 0; width: 56%; padding: 64px var(--page-x) 0 48px; animation: sky-fade 500ms ease-out both; }
 .sky-city-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (min-width: 1800px) { .sky-city-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 767px) { .sky-city-panel { top: auto; left: 0; width: auto; height: 62%; padding: 56px var(--page-x) 0; background: linear-gradient(to bottom, rgba(14, 16, 48, 0) 0, rgba(14, 16, 48, 0.8) 16%, rgba(14, 16, 48, 0.9) 100%); } .sky-city-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .sky-city-panel { top: auto; left: 0; width: auto; height: 62%; padding: 40px var(--page-x) 0; } .sky-city-shade { background: linear-gradient(to bottom, rgba(12, 14, 44, 0) 26%, rgba(12, 14, 44, 0.5) 46%, rgba(12, 14, 44, 0.74) 66%, rgba(12, 14, 44, 0.8) 100%); -webkit-mask-image: none; mask-image: none; } .sky-city-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sky-city-anchor { position: absolute; width: 2px; height: 2px; pointer-events: none; }
 .sky-city-cloud { position: absolute; transform: translate(-50%, -50%) translateZ(var(--z)) rotate(var(--r)); opacity: calc(var(--o) * var(--cloud, 1)); filter: brightness(0.5) sepia(0.2) hue-rotate(200deg) saturate(1.2); animation: sky-cloud-drift calc(var(--v) * 9s) ease-in-out infinite alternate; pointer-events: none; }
 @keyframes sky-cloud-drift { from { translate: -60px 0; } to { translate: 60px 30px; } }

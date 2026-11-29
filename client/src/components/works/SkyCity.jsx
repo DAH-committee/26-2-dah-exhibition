@@ -2,9 +2,8 @@
 // 밤에 높은 하늘에서 내려다본 실제 도시 불빛(NASA 우주정거장 사진 ISS064-E-40609, 2021. 3. 2. 서울)을 포스터 색으로 입히고,
 // 사이트 하늘과 같은 구름(cloud.webp)이 카메라와 땅 사이를 지나가게 한다. 불빛 하나하나가 집 한 채의 별이다.
 // 과목은 불빛이 모인 지역 13곳에 놓는다. 지역을 누르면 고개를 그쪽으로 먼저 돌린 뒤 구름을 뚫고 내려가 다가가고,
-// 그 과목 포스터가 아래에서 떠오른다. 돌아올 때는 다시 떠오르며 멀어진다(Esc, 전체 보기 버튼, 빈 곳 누르기).
+// 그 과목 포스터가 아래에서 떠오른다. 돌아올 때는 다시 떠오르며 멀어진다(Esc, 지도 빈 곳 누르기).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
 import { useSky } from '../../sky/SkyProvider'
 import { kr, posterOf, seeded, thumbOf } from '../../utils'
 
@@ -285,7 +284,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
   // 마우스: 창밖을 보듯 시선이 살짝 따라온다
   const onMove = () => {}
 
-  // Esc: 가까이 내려가 있으면 전체 보기로(페이지 Esc보다 먼저 받는다)
+  // Esc: 가까이 내려가 있으면 처음 화면으로(페이지 Esc보다 먼저 받는다)
   useEffect(() => {
     const key = e => {
       if (e.key !== 'Escape') return
@@ -363,14 +362,11 @@ export default function SkyCity({ groups, selected, onSelect }) {
         ))}
       </div>
 
+      {/* 고른 과목: 화면 전체에 경계 없이 서서히 어두워지는 막을 깔고 그 위에 포스터 격자 */}
+      <div aria-hidden="true" className={`sky-city-shade ${focus && (phase === 'close' || phase === 'going') ? 'is-on' : ''}`} />
       {focus && phase === 'close' && (
         <div className="sky-city-panel absolute flex flex-col" onClick={e => e.stopPropagation()}>
-          <div className="flex items-center gap-s4">
-            <button type="button" onClick={() => onSelect(null)} className="glass btn-soft t-small fg gap-s2">
-              <ArrowLeft size={16} aria-hidden="true" /> 전체 보기
-            </button>
-            <h2 className="t-heading text-paper">{focus.subject.name}</h2>
-          </div>
+          <h2 className="t-heading text-paper">{focus.subject.name}</h2>
           <ul className="sky-city-grid no-scrollbar mt-s5 grid flex-1 content-start gap-x-s4 gap-y-s5 overflow-y-auto pb-s6" aria-label={`${focus.subject.name} 작품`}>
             {focus.works.map((w, i) => (
               <li key={w.id} className="sky-city-poster" style={{ '--i': i }}>
