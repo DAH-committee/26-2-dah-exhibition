@@ -12,7 +12,8 @@ export default function HomePage() {
       <SkyLink to="/works" className={`${EDGE} left-[calc(var(--page-x)-24px)] top-1/2 -translate-y-1/2 max-md:[writing-mode:vertical-rl] max-md:rotate-180`} aria-label="WORKS 작품">WORKS</SkyLink>
       <SkyLink to="/awards" className={`${EDGE} right-[calc(var(--page-x)-24px)] top-1/2 -translate-y-1/2 max-md:[writing-mode:vertical-rl]`} aria-label="AWARDS 시상">AWARDS</SkyLink>
 
-      <div className="absolute inset-x-0 flex flex-col items-center px-s9 text-center max-md:px-s8" style={{ top: 'max(22svh, calc(41.8svh - clamp(44px, 8.9vw, 128px)))' }}>
+      {/* 제목부터 장소까지 한 묶음을 화면 정중앙(가로, 세로)에 둔다 */}
+      <div className="home-hero absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center px-s9 text-center max-md:px-s8">
         {/* 26-1(Against the Flow)처럼 이번 전시 주제를 첫 화면 제목으로 쓴다 */}
         <h1 className="t-display home-title text-[#12303f]">
           One Star<br className="md:hidden" /> per House
