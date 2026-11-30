@@ -13,8 +13,9 @@ export default function HomePage() {
       <SkyLink to="/awards" className={`${EDGE} right-[calc(var(--page-x)-24px)] top-1/2 -translate-y-1/2 max-md:[writing-mode:vertical-rl]`} aria-label="AWARDS 시상">AWARDS</SkyLink>
 
       <div className="absolute inset-x-0 flex flex-col items-center px-s9 text-center max-md:px-s8" style={{ top: 'max(22svh, calc(41.8svh - clamp(44px, 8.9vw, 128px)))' }}>
-        <h1 className="t-display text-[#12303f]">
-          DAH<br className="md:hidden" /> EXHIBITION
+        {/* 26-1(Against the Flow)처럼 이번 전시 주제를 첫 화면 제목으로 쓴다 */}
+        <h1 className="t-display home-title text-[#12303f]">
+          One Star<br className="md:hidden" /> per House
         </h1>
         <p className="t-subtitle mt-s6 text-ink">제19회 디지털인문예술전공 프로젝트 전시회</p>
         <div className="mt-s6 flex items-center gap-s4 text-[#12303f] md:gap-s5">
