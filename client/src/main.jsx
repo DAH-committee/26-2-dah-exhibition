@@ -30,3 +30,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <Root />
   </React.StrictMode>,
 )
+
+// Tab 키로 옮겨 다닐 때만 테두리를 보이고, 마우스나 손가락으로 누르면 다시 숨긴다
+window.addEventListener('keydown', e => { if (e.key === 'Tab') document.documentElement.classList.add('kbd') }, true)
+window.addEventListener('pointerdown', () => document.documentElement.classList.remove('kbd'), true)
