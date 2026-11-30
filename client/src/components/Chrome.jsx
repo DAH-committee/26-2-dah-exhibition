@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { X } from 'lucide-react'
 import SkyLink from './SkyLink'
 import { useSky } from '../sky/SkyProvider'
+import { useExhibition } from '../data/useExhibition'
 
 export const MENU = [
   { to: '/', en: 'HOME', ko: '처음 화면' },
@@ -40,6 +41,11 @@ export default function Chrome() {
   const [open, setOpen] = useState(false)
   const inIntro = location.pathname === '/intro'
   const detail = /^\/works\/.+/.test(location.pathname)
+  // 작품 상세에서 나가면 전체 지도가 아니라 그 작품의 과목 모음으로 돌아간다(한 단계 위)
+  const { works } = useExhibition()
+  const detailId = detail ? location.pathname.split('/')[2] : null
+  const detailSubject = detailId ? works.find(w => String(w.id) === detailId)?.subjectId : null
+  const backPath = detailSubject ? `/works?subject=${encodeURIComponent(detailSubject)}` : '/works'
 
   useEffect(() => { setOpen(false) }, [location.pathname])
   useEffect(() => {
@@ -60,11 +66,11 @@ export default function Chrome() {
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
       const path = location.pathname
       if (path === '/' || path === '/intro') return
-      flyTo(/^\/works\/.+/.test(path) ? '/works' : '/')
+      flyTo(/^\/works\/.+/.test(path) ? backPath : '/')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [location.pathname, flyTo])
+  }, [location.pathname, flyTo, backPath])
 
   if (inIntro) return null
 
@@ -82,7 +88,7 @@ export default function Chrome() {
             type="button"
             className="pointer-events-auto fg -mr-s2 flex h-s7 w-s7 items-center justify-center"
             aria-label="작품 목록으로 닫기"
-            onClick={() => flyTo('/works')}
+            onClick={() => flyTo(backPath)}
           >
             <X size={32} strokeWidth={1.25} />
           </button>

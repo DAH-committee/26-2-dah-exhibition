@@ -233,3 +233,6 @@ p, dd { text-wrap: pretty; }
 
 /* 휴대폰: 밤 도시가 드러나는 속도 1.4배 (sky-city 1.4) */
 @media (max-width: 767px), (pointer: coarse) { .sky-city { transition-duration: 930ms; } .sky-city.is-revealed { transition-duration: 1070ms; } }
+
+/* 40자가 넘는 작품 제목은 한 단계 작게(프로토타입 버튼까지 첫 화면에 들어오게) */
+.work-title-long { font-size: clamp(22px, 1.9vw, 30px); line-height: 1.42; }

@@ -116,7 +116,7 @@ export function movementFor(dir) {
 export const DIR_DEGREES = { Up: 0, UpRight: 25, Right: 90, RightDown: 155, Down: 180, SlightDown: 180, DownLeft: 205, Left: 270, LeftUp: 335 }
 
 export function sceneForPath(pathname) {
-  const p = pathname.replace(/\/+$/, '') || '/'
+  const p = pathname.split(/[?#]/)[0].replace(/\/+$/, '') || '/' // ?subject= 같은 뒤 조건은 장면과 상관없다
   if (p === '/') return 'home'
   if (p === '/intro') return 'intro'
   if (p === '/works' || p.startsWith('/works/')) return 'works'

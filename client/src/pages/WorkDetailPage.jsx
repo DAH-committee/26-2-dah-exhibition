@@ -112,31 +112,12 @@ export default function WorkDetailPage() {
           <Carousel pages={pages} title={work.title} onZoom={setZoom} paused={!!zoom} />
         </div>
         <div className="flex flex-col lg:order-1 lg:col-span-5 lg:sticky lg:top-[calc(var(--top-bar)+16px)] lg:self-start">
-          <h1 className="t-work-title fg balance"><TitleText title={work.title} /></h1>
+          <h1 className={`t-work-title fg balance ${work.title.length > 40 ? "work-title-long" : ""}`}><TitleText title={work.title} /></h1>
           {byline(work) && <p className="t-subtitle fg-soft mt-s2 md:mt-s3">{kr(byline(work))}</p>}
           {work.description && <p className="t-body fg balance mt-s5 md:mt-s6">{kr(work.description)}</p>}
-          <dl className="mt-s5 md:mt-s6 grid grid-cols-[72px_1fr] gap-x-s4 gap-y-s3">
-            <dt className="t-label fg-soft pt-[5px]">과목</dt>
-            <dd className="t-body fg">{work.subjectName}</dd>
-            {work.members.length > 1 && work.author && (
-              <>
-                <dt className="t-label fg-soft pt-[5px]">팀</dt>
-                <dd className="t-body fg">{work.author}</dd>
-              </>
-            )}
-            <dt className="t-label fg-soft pt-[5px]">{work.members.length > 1 ? '팀원' : '이름'}</dt>
-            <dd className="flex flex-col gap-s2">
-              {work.members.map(m => (
-                <span key={`${m.name}${m.studentId}`} className="flex flex-wrap items-baseline gap-x-s3">
-                  <span className="t-body fg">{m.name}</span>
-                  {m.studentId && <span className="t-small fg-soft">{m.studentId}</span>}
-                  {m.major && <span className="t-small fg-soft">{m.major}</span>}
-                </span>
-              ))}
-            </dd>
-          </dl>
+          {/* 프로토타입 버튼은 설명 바로 아래: 팀원이 많아도 첫 화면에서 보인다 */}
           {work.links.length > 0 && (
-            <div className="mt-s7 md:mt-s8 flex flex-col gap-s3">
+            <div className="mt-s5 md:mt-s6 flex flex-col gap-s3">
               <p className="t-label fg-soft">프로토타입</p>
               <div className={`grid gap-s2 ${linkCols(work.links.length)}`}>
                 {work.links.map(l => (
@@ -147,6 +128,41 @@ export default function WorkDetailPage() {
               </div>
             </div>
           )}
+          <dl className="mt-s5 md:mt-s6 grid grid-cols-[72px_1fr] gap-x-s4 gap-y-s3">
+            <dt className="t-label fg-soft pt-[5px]">과목</dt>
+            <dd className="t-body fg">{work.subjectName}</dd>
+            {work.members.length > 1 && work.author && (
+              <>
+                <dt className="t-label fg-soft pt-[5px]">팀</dt>
+                <dd className="t-body fg">{work.author}</dd>
+              </>
+            )}
+            <dt className="t-label fg-soft pt-[5px]">{work.members.length > 1 ? '팀원' : '이름'}</dt>
+            {/* 팀원이 5명 이상이면 두 칸으로 나눈다(이름과 학번 한 줄, 전공 아래 줄) */}
+            {work.members.length >= 5 ? (
+              <dd className="grid grid-cols-1 gap-x-s6 gap-y-s3 md:grid-cols-2">
+                {work.members.map(m => (
+                  <span key={`${m.name}${m.studentId}`} className="flex flex-col">
+                    <span className="flex flex-wrap items-baseline gap-x-s2">
+                      <span className="t-body fg">{m.name}</span>
+                      {m.studentId && <span className="t-small fg-soft">{m.studentId}</span>}
+                    </span>
+                    {m.major && <span className="t-small fg-soft whitespace-nowrap">{m.major}</span>}
+                  </span>
+                ))}
+              </dd>
+            ) : (
+              <dd className="flex flex-col gap-s2">
+                {work.members.map(m => (
+                  <span key={`${m.name}${m.studentId}`} className="flex flex-wrap items-baseline gap-x-s3">
+                    <span className="t-body fg">{m.name}</span>
+                    {m.studentId && <span className="t-small fg-soft">{m.studentId}</span>}
+                    {m.major && <span className="t-small fg-soft">{m.major}</span>}
+                  </span>
+                ))}
+              </dd>
+            )}
+          </dl>
         </div>
       </section>
 
