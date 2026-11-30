@@ -12,8 +12,10 @@ export const EXHIBITION = {
   poster: {
     src: '/about/poster-one-star-per-house.jpg',
     title: 'One Star per House',
-    award: '2026-2 전시회 포스터 공모전 최우수상',
+    // 26-1 사이트처럼 이름 (학번, 전공)으로만 적는다
     author: '주현호',
+    studentId: '20222583',
+    major: '디지털인문예술전공',
   },
 }
 

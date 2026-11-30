@@ -38,7 +38,7 @@ export default function AboutPage() {
             <dt className="t-label fg-soft pt-[5px]">장소</dt>
             <dd className="t-body fg">{EXHIBITION.venue}</dd>
             <dt className="t-label fg-soft pt-[5px]">포스터</dt>
-            <dd className="t-body fg">{EXHIBITION.poster.award}, {EXHIBITION.poster.author}</dd>
+            <dd className="t-body fg">{EXHIBITION.poster.author} <span className="fg-soft whitespace-nowrap">({EXHIBITION.poster.studentId}, {EXHIBITION.poster.major})</span></dd>
           </dl>
         </div>
       </div>
