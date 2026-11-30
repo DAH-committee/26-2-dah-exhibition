@@ -6,7 +6,9 @@ import { SCENES, sceneForPath, directionBetween } from './scenes'
 // 전환 시간표(초). T = 3.6초 기준: 0 출발, 1.44 덮개 차오름(2.2초까지 완전히 덮임), 1.8 가운데 단어,
 // 2.34 장면 교체, 2.95 덮개가 1.5초 동안 천천히 걷힘, 4.32 로고와 메뉴, 4.75 페이지 글자.
 // SKY 사이트 실측(2026. 11. 26. 0.25초 간격 캡처): 누른 뒤 약 1.5초에 완전히 덮이고 약 3.1초에 걷히기 시작한다
-const T = 3.6
+// 휴대폰은 모든 장면 전환을 1.4배 빠르게
+const SPEED = typeof window !== 'undefined' && (window.innerWidth <= 767 || window.matchMedia?.('(pointer: coarse)').matches) ? 1.4 : 1
+const T = 3.6 / SPEED
 const AT = { cover: T * 0.4, word: T * 0.5, swap: (T / 2) * 1.3, uncover: T * 0.82, chrome: T * 1.2, ui: T * 1.32 }
 const WORD_HOLD = T * 0.35 // 단어가 나타나는 데 1.26초, 사라지는 데 1.26초
 
@@ -66,7 +68,22 @@ export function SkyProvider({ children }) {
     worldRef.current = world
     if (import.meta.env.DEV) window.__sky = world // 개발 점검용
     if (import.meta.env.DEV) window.__world = world
+    // 휴대폰 회선이 느려 하늘 그림이 8초 안에 다 오지 않으면 화면부터 연다(무한 로딩 방지). 그림이 다 오면 하늘이 이어서 켜진다
+    const slow = setTimeout(() => {
+      if (disposed) return
+      const key = sceneForPath(locRef.current)
+      sceneRef.current = key
+      setTheme(key)
+      setReady(true)
+      setUi(true)
+      setReveal(true)
+      setChrome(true)
+    }, 8000)
+    // 휴대폰 메모리가 모자라 그래픽이 끊기면 하늘 없이 글과 작품만 보여 준다
+    const lost = e => { e.preventDefault(); document.documentElement.classList.add('no-webgl'); setReady(true); setUi(true); setReveal(true); setChrome(true) }
+    world.renderer?.domElement?.addEventListener('webglcontextlost', lost)
     world.load().then(async () => {
+      clearTimeout(slow)
       if (disposed) return
       const key = sceneForPath(locRef.current)
       sceneRef.current = key
@@ -76,6 +93,7 @@ export function SkyProvider({ children }) {
       setReady(true)
       requestAnimationFrame(() => { setUi(true); setReveal(true); setChrome(true) })
     }).catch(() => {
+      clearTimeout(slow)
       document.documentElement.classList.add('no-webgl')
       setReady(true)
       setUi(true)
@@ -84,6 +102,8 @@ export function SkyProvider({ children }) {
     })
     return () => {
       disposed = true
+      clearTimeout(slow)
+      world?.renderer?.domElement?.removeEventListener('webglcontextlost', lost)
       clearTimers()
       world?.dispose()
       worldRef.current = null
@@ -111,7 +131,7 @@ export function SkyProvider({ children }) {
       return
     }
     const dir = key === fromKey ? 'None' : directionBetween(fromKey, key)
-    const D = dir === 'None' ? 1 : 3.2
+    const D = (dir === 'None' ? 1 : 3.2) / SPEED
     setUi(false)
     setChrome(false)
     setFlying(dir !== 'None')
@@ -169,6 +189,16 @@ export function SkyProvider({ children }) {
     later(AT.chrome, () => setChrome(true))
     later(AT.ui, () => { setUi(true); setFlying(false); busy.current = false })
   }, [navigate, reduced])
+
+  // 작품 목록(/works)은 밤 도시 사진이 화면을 다 덮으므로, 드러난 뒤에는 뒤의 3D 하늘 그리기를 멈춰 휴대폰 부담을 줄인다
+  useEffect(() => {
+    const world = worldRef.current
+    if (!world) return undefined
+    const covered = location.pathname === '/works' && reveal && !flying
+    if (!covered) { world.paused = false; return undefined }
+    const t = setTimeout(() => { world.paused = true }, 1800)
+    return () => { clearTimeout(t); world.paused = false }
+  }, [location.pathname, reveal, flying])
 
   const value = useMemo(() => ({ flyTo, ui, chrome, flying, ready, reduced, reveal }), [flyTo, ui, chrome, flying, ready, reduced, reveal])
 

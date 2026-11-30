@@ -469,7 +469,7 @@ export class World {
     this.raf = requestAnimationFrame(this.tick)
     const dt = Math.min(0.1, (now - this.last) / 1000)
     this.last = now
-    if (!this.sceneKey || document.hidden) return
+    if (!this.sceneKey || document.hidden || this.paused) return
     this.time += dt
     const dt60 = dt * 60
     const cam = this.camera

@@ -122,6 +122,10 @@ function useMobile() {
 export default function SkyCity({ groups, selected, onSelect }) {
   const { flyTo, reveal, ui } = useSky()
   const mobile = useMobile()
+  // 무대 단위(U): 휴대폰은 땅을 0.35배 크기로 깔고 카메라 확대를 그만큼 키운다. 보이는 모습은 같고 브라우저가 그리는 면적만 1/8로 준다
+  const U = mobile ? 0.35 : 1
+  // 휴대폰 움직임 속도 1.4배
+  const SPEED = mobile ? 1.4 : 1
   const wrap = useRef(null)
   const stage = useRef(null)
   const halos = useRef([])
@@ -183,6 +187,9 @@ export default function SkyCity({ groups, selected, onSelect }) {
   const [phase, setPhase] = useState('overview')
   const [hover, setHover] = useState(null)
   const selIndex = selected ? spots.findIndex(s => s.subject.id === selected) : -1
+  // 이름표 모양이 바뀌면(마우스 올림, 고름, 단계) 다음 프레임에 자리를 다시 잰다
+  useEffect(() => { st.current.dirty = (st.current.dirty || 0) + 1 }, [hover, phase, selIndex, mobile])
+  useEffect(() => { halos.current.forEach((h, i) => { if (h && i !== selIndex && spots[i]) h.style.left = `${spots[i].x * U}px` }) }, [selIndex, spots, U])
 
   const goTo = useCallback((i, instant = false) => {
     const s = st.current
@@ -258,7 +265,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
     if (!photo.current) {
       const img = new Image()
       img.decoding = 'async'
-      img.src = window.innerWidth < 768 ? '/earth/seoul-night-1600.webp' : '/earth/seoul-night.webp' // 태블릿 세로는 큰 사진
+      img.src = mobile ? '/earth/seoul-night-1600.webp' : '/earth/seoul-night.webp' // 휴대폰과 세로 태블릿은 땅 캔버스(1600px)와 같은 크기의 사진
       img.onload = () => paint()
       photo.current = img
     }
@@ -275,7 +282,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
       const ov = overview(t, s.mouse, still, mobile)
       let cam = ov
       if (s.mode === 'going' || s.mode === 'back') {
-        const dur = s.mode === 'going' ? 1500 : 1300
+        const dur = (s.mode === 'going' ? 1500 : 1300) / SPEED
         const k = Math.min(1, (now - s.start) / dur)
         cam = s.mode === 'going' ? blend(s.from, s.to, k) : blend(s.from, ov, k)
         if (k >= 1) {
@@ -288,12 +295,15 @@ export default function SkyCity({ groups, selected, onSelect }) {
       s.cam = cam
       const el = stage.current
       const box = wrap.current
-      if (el && box) {
+      const key = box ? `${cam.cx.toFixed(2)},${cam.cy.toFixed(2)},${cam.zoom.toFixed(4)},${cam.tilt.toFixed(2)},${cam.head.toFixed(2)},${box.clientWidth},${box.clientHeight},${s.sel},${s.dirty || 0},${Math.floor(now / 500)}` : ''
+      const same = key === s.lastKey
+      s.lastKey = key
+      if (el && box && !same) {
         const W = box.clientWidth
         const H = box.clientHeight
         // 화면이 넓을수록 크게 보여 사진이 늘 화면 폭을 채운다(1440px 기준)
         const fit = mobile ? 1 : clamp(W / 1440, 0.85, 2.4)
-        el.style.transform = `translate3d(${W / 2}px, ${H * (mobile ? 0.53 : 0.6)}px, 0) rotateX(${cam.tilt}deg) rotateZ(${cam.head}deg) scale(${cam.zoom * fit}) translate3d(${-cam.cx}px, ${-cam.cy}px, 0)`
+        el.style.transform = `translate3d(${W / 2}px, ${H * (mobile ? 0.53 : 0.6)}px, 0) rotateX(${cam.tilt}deg) rotateZ(${cam.head}deg) scale(${(cam.zoom * fit) / U}) translate3d(${-cam.cx * U}px, ${-cam.cy * U}px, 0)`
         el.style.setProperty('--tilt', `${-cam.tilt}deg`)
         el.style.setProperty('--head', `${-cam.head}deg`)
         el.style.setProperty('--inv', String(1 / cam.zoom))
@@ -306,8 +316,8 @@ export default function SkyCity({ groups, selected, onSelect }) {
           const core = box.querySelectorAll('.sky-city-core')[s.sel]
           const lc = litCenter(s.sel)
           if (core && lc) {
-            core.style.left = `${lc.x}px`
-            core.style.top = `${lc.y}px`
+            core.style.left = `${lc.x * U}px`
+            core.style.top = `${lc.y * U}px`
             const r = core.getBoundingClientRect()
             const Bx = box.getBoundingClientRect()
             const A = leftArea(Bx.width)
@@ -322,6 +332,12 @@ export default function SkyCity({ groups, selected, onSelect }) {
             const y = clamp(r.top - Bx.top, top, Math.max(top, Bx.height - 24 - hh))
             el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`
           }
+        }
+        // 고른 지역의 이름표는 실제 불빛 가운데 위에 선다
+        if (s.sel >= 0 && halos.current[s.sel]) {
+          const lc2 = litCenter(s.sel)
+          const sp = spots[s.sel]
+          if (lc2 && sp) halos.current[s.sel].style.left = `${lc2.x * U}px`
         }
         // 이름표 자리: 불빛 번짐 상자의 화면 가운데
         const B = box.getBoundingClientRect()
@@ -386,17 +402,17 @@ export default function SkyCity({ groups, selected, onSelect }) {
       }}
     >
       <div className="sky-city-view absolute inset-0">
-        <div ref={stage} className="sky-city-stage absolute left-0 top-0" style={{ width: GW, height: GH }}>
+        <div ref={stage} className="sky-city-stage absolute left-0 top-0" style={{ width: GW * U, height: GH * U, '--u': U }}>
           {/* 바닥: 사진보다 훨씬 넓게 깔아 어떤 화면 폭에서도 땅 끝이 보이지 않게 하고, 먼 곳은 하늘로 스며든다 */}
-          <span aria-hidden="true" className="sky-city-floor" style={{ left: -GW * 2, top: -GH * 2.6, width: GW * 5, height: GH * 5.2 }} />
+          <span aria-hidden="true" className="sky-city-floor" style={{ left: -GW * 2 * U, top: -GH * 2.6 * U, width: (GW * 5 * U) / 10, height: (GH * 5.2 * U) / 10 }} />
           <canvas ref={ground} aria-hidden="true" className="sky-city-ground absolute inset-0 h-full w-full" />
           {/* 이름표 자리 계산용 표식(보이지 않음): 불빛 지역 위쪽 가장자리 */}
           {spots.map((s, i) => (
-            <span key={`a${s.subject.id}`} ref={el => { halos.current[i] = el }} aria-hidden="true" className="sky-city-anchor" style={{ left: s.x, top: s.y - s.R * 0.7 }} />
+            <span key={`a${s.subject.id}`} ref={el => { halos.current[i] = el }} aria-hidden="true" className="sky-city-anchor" style={{ left: s.x * U, top: (s.y - s.R * 0.7) * U }} />
           ))}
           {/* 불빛 한가운데 표식(보이지 않음): 고른 과목 이름 자리 */}
           {spots.map((s, i) => (
-            <span key={`c${s.subject.id}`} aria-hidden="true" className="sky-city-core" style={{ position: 'absolute', left: s.x, top: s.y, width: 1, height: 1 }} />
+            <span key={`c${s.subject.id}`} aria-hidden="true" className="sky-city-core" style={{ position: 'absolute', left: s.x * U, top: s.y * U, width: 1, height: 1 }} />
           ))}
           {/* 빛나는 지역 자체도 누를 수 있다 */}
           {spots.map((s, i) => (
@@ -404,7 +420,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
               key={`h${s.subject.id}`}
               aria-hidden="true"
               className={`sky-city-hit ${over || (mobile && phase === 'close') ? '' : 'is-off'}`}
-              style={{ left: s.x, top: s.y, width: s.R * 1.7, height: s.R * 1.7 }}
+              style={{ left: s.x * U, top: s.y * U, width: s.R * 1.7 * U, height: s.R * 1.7 * U }}
               onClick={e => { e.stopPropagation(); onSelect(s.subject.id) }}
               onPointerEnter={() => setHover(i)}
               onPointerLeave={() => setHover(h => (h === i ? null : h))}
@@ -414,12 +430,12 @@ export default function SkyCity({ groups, selected, onSelect }) {
           {(mobile ? clouds.slice(0, 5) : clouds).map(c => (
             <img
               key={c.i}
-              src="/earth/cloud-soft.webp"
+              src={mobile ? '/earth/cloud-night-512.webp' : '/earth/cloud-night.webp'}
               alt=""
               aria-hidden="true"
               draggable="false"
               className="sky-city-cloud"
-              style={{ left: c.x, top: c.y, width: c.s, height: c.s, '--z': `${c.z}px`, '--r': `${c.r}deg`, '--o': c.o, '--v': c.v }}
+              style={{ left: c.x * U, top: c.y * U, width: c.s * U, height: c.s * U, '--z': `${c.z}px`, '--r': `${c.r}deg`, '--o': c.o, '--v': c.v }}
             />
           ))}
         </div>
