@@ -467,13 +467,13 @@ export default function SkyCity({ groups, selected, onSelect }) {
       {/* 고른 과목: 화면 전체에 경계 없이 서서히 어두워지는 막을 깔고 그 위에 포스터 격자 */}
       <div aria-hidden="true" className={`sky-city-shade ${focus && (phase === 'close' || phase === 'going') ? 'is-on' : ''}`} />
       {focus && phase === 'close' && (
+        <>
+        <button type="button" className="sky-city-back glass btn-soft t-small text-paper" onClick={e => { e.stopPropagation(); onSelect(null) }}>
+          전체 과목
+        </button>
         <div className="sky-city-panel absolute flex flex-col" onClick={e => e.stopPropagation()}>
-          {/* 휴대폰: 과목 이름 옆에 전체 과목으로 돌아가는 버튼 */}
           <div className="sky-city-panel-head">
             <h2 className="sky-city-panel-name t-heading text-paper">{focus.subject.name}</h2>
-            <button type="button" className="sky-city-back glass btn-soft t-small text-paper" onClick={() => onSelect(null)}>
-              전체 과목
-            </button>
           </div>
           <ul className="sky-city-grid no-scrollbar mt-s5 grid flex-1 content-start gap-x-s4 gap-y-s5 overflow-y-auto pb-s6" aria-label={`${focus.subject.name} 작품`}>
             {focus.works.map((w, i) => (
@@ -488,6 +488,7 @@ export default function SkyCity({ groups, selected, onSelect }) {
             ))}
           </ul>
         </div>
+        </>
       )}
     </div>
   )
