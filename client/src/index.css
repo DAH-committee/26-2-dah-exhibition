@@ -244,3 +244,9 @@ html.kbd .sky-city-label:focus-visible { outline: 2px solid rgba(255, 255, 255, 
   .sky-city-back { display: inline-flex; position: absolute; z-index: 3; left: var(--page-x); top: calc(var(--top-bar) + 52px); padding: 7px 14px; animation: sky-fade 500ms ease-out both; }
   .sky-city-grid { margin-top: 16px; }
 }
+
+/* Contest 포스터: 넓은 화면은 화면 높이에 맞춰 줄여 제목부터 버튼까지 스크롤 없이 한 화면, 휴대폰은 폭에 맞춤 */
+.contest-poster { width: 100%; max-width: 320px; aspect-ratio: 1 / 1.414; }
+@media (min-width: 768px) {
+  .contest-poster { width: auto; max-width: none; height: clamp(220px, calc(100svh - var(--top-bar) - var(--contest-rest, 330px)), 640px); }
+}
