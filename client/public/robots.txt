@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://26-2-dah-exhibition.vercel.app/sitemap.xml
