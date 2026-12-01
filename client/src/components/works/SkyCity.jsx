@@ -34,8 +34,9 @@ function overview(t, mouse, still, mobile) {
 // 고른 지역으로 다가간 카메라. 데스크탑은 지역이 화면 왼쪽 27% 자리에, 모바일은 위쪽 24% 자리에 온다(오른쪽, 아래쪽은 포스터 자리)
 function closeUp(spot, from, mobile, W, H, fit) {
   if (mobile) {
-    const zoom = 0.62
-    return { cx: spot.x + (H * 0.2) / zoom, cy: spot.y, tilt: 10, head: from.head, zoom }
+    // 휴대폰: 고른 지역은 Works 제목 아래 좁은 띠(화면 위 23% 자리)에, 그 아래부터 작품 칸
+    const zoom = 0.5
+    return { cx: spot.x + (H * 0.3) / zoom, cy: spot.y, tilt: 10, head: from.head, zoom }
   }
   const zoom = 1.9
   // 지역 불빛을 왼쪽 빈 칸(여백부터 포스터 칸 앞까지)의 한가운데에 둔다
@@ -467,7 +468,13 @@ export default function SkyCity({ groups, selected, onSelect }) {
       <div aria-hidden="true" className={`sky-city-shade ${focus && (phase === 'close' || phase === 'going') ? 'is-on' : ''}`} />
       {focus && phase === 'close' && (
         <div className="sky-city-panel absolute flex flex-col" onClick={e => e.stopPropagation()}>
-          <h2 className="sky-city-panel-name t-heading text-paper">{focus.subject.name}</h2>
+          {/* 휴대폰: 과목 이름 옆에 전체 과목으로 돌아가는 버튼 */}
+          <div className="sky-city-panel-head">
+            <h2 className="sky-city-panel-name t-heading text-paper">{focus.subject.name}</h2>
+            <button type="button" className="sky-city-back glass btn-soft t-small text-paper" onClick={() => onSelect(null)}>
+              전체 과목
+            </button>
+          </div>
           <ul className="sky-city-grid no-scrollbar mt-s5 grid flex-1 content-start gap-x-s4 gap-y-s5 overflow-y-auto pb-s6" aria-label={`${focus.subject.name} 작품`}>
             {focus.works.map((w, i) => (
               <li key={w.id} className="sky-city-poster" style={{ '--i': i }}>
