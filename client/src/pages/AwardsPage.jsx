@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Page from '../components/Page'
 import WorkCard from '../components/works/WorkCard'
 import { useExhibition } from '../data/useExhibition'
@@ -227,23 +228,51 @@ function Slot({ item, works, byId, used, open, onPick, onRemove }) {
   )
 }
 
-// 시스템 드롭다운 대신 쓰는 목록 선택
+// 시스템 드롭다운 대신 쓰는 목록 선택.
+// 목록은 body 맨 위 층에 불투명하게 띄워 옆 칸 카드에 가려지거나 비치지 않게 한다.
 function Picker({ label, value, options, onChange, disabled }) {
   const [openList, setOpenList] = useState(false)
-  const ref = useRef(null)
+  const [box, setBox] = useState(null)
+  const btnRef = useRef(null)
+  const listRef = useRef(null)
+
+  const place = useCallback(() => {
+    const r = btnRef.current?.getBoundingClientRect()
+    if (!r) return
+    const room = window.innerHeight - r.bottom - 12
+    const up = room < 220 && r.top > room
+    const maxH = Math.min(320, Math.max(160, (up ? r.top : room) - 12))
+    setBox({ left: r.left, width: r.width, top: up ? undefined : r.bottom + 6, bottom: up ? window.innerHeight - r.top + 6 : undefined, maxH })
+  }, [])
+
+  useLayoutEffect(() => { if (openList) place() }, [openList, place])
+
   useEffect(() => {
     if (!openList) return undefined
-    const close = e => { if (ref.current && !ref.current.contains(e.target)) setOpenList(false) }
+    const close = e => {
+      if (btnRef.current?.contains(e.target) || listRef.current?.contains(e.target)) return
+      setOpenList(false)
+    }
     // 사이트 전체의 Esc(한 단계 위로 이동)보다 먼저 받아 목록만 닫는다
     const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setOpenList(false) } }
+    const onMove = () => place()
     document.addEventListener('pointerdown', close)
     window.addEventListener('keydown', esc, true)
-    return () => { document.removeEventListener('pointerdown', close); window.removeEventListener('keydown', esc, true) }
-  }, [openList])
+    window.addEventListener('resize', onMove)
+    window.addEventListener('scroll', onMove, true)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      window.removeEventListener('keydown', esc, true)
+      window.removeEventListener('resize', onMove)
+      window.removeEventListener('scroll', onMove, true)
+    }
+  }, [openList, place])
+
   const current = options.find(o => o.value === value)
   return (
-    <div ref={ref} className="relative">
+    <div className="relative">
       <button
+        ref={btnRef}
         type="button"
         disabled={disabled}
         onClick={() => setOpenList(v => !v)}
@@ -254,9 +283,17 @@ function Picker({ label, value, options, onChange, disabled }) {
         <span className="lines-1">{current ? current.label : `${label} 선택`}</span>
         <span aria-hidden="true" className="fg-soft">{openList ? '▴' : '▾'}</span>
       </button>
-      {openList && (
-        <ul role="listbox" className="glass absolute left-0 right-0 z-30 mt-s1 max-h-[260px] overflow-auto rounded p-s1 shadow-lg" style={{ backdropFilter: 'blur(18px)' }}>
-          {options.length === 0 && <li className="t-small fg-soft px-s3 py-s2">고를 수 있는 항목 없음</li>}
+      {openList && box && createPortal(
+        <ul
+          ref={listRef}
+          role="listbox"
+          className="t-small overflow-auto rounded p-s1"
+          style={{
+            position: 'fixed', zIndex: 1000, left: box.left, width: box.width, top: box.top, bottom: box.bottom, maxHeight: box.maxH,
+            background: '#F7F8FB', color: '#141826', boxShadow: '0 12px 32px rgba(10, 14, 30, 0.28), 0 2px 6px rgba(10, 14, 30, 0.16)',
+          }}
+        >
+          {options.length === 0 && <li className="px-s3 py-s2" style={{ color: '#5B6275' }}>고를 수 있는 항목 없음</li>}
           {options.map(o => (
             <li key={o.value}>
               <button
@@ -264,14 +301,15 @@ function Picker({ label, value, options, onChange, disabled }) {
                 role="option"
                 aria-selected={o.value === value}
                 onClick={() => { setOpenList(false); onChange(o.value) }}
-                className="t-small fg flex w-full flex-col items-start rounded px-s3 py-s2 text-left hover:bg-white/20"
+                className="flex w-full flex-col items-start rounded px-s3 py-s2 text-left hover:bg-[#E6E9F2]"
               >
                 <span>{o.label}</span>
-                {o.sub && <span className="fg-soft">{o.sub}</span>}
+                {o.sub && <span style={{ color: '#5B6275' }}>{o.sub}</span>}
               </button>
             </li>
           ))}
-        </ul>
+        </ul>,
+        document.body,
       )}
     </div>
   )
