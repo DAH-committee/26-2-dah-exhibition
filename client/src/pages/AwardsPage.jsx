@@ -314,14 +314,14 @@ function Picker({ label, value, options, onChange, disabled }) {
           }}
         >
           {options.length === 0 && <li className="px-s3 py-s2" style={{ color: '#5B6275' }}>고를 수 있는 항목 없음</li>}
-          {options.map(o => (
-            <li key={o.value}>
+          {options.map((o, i) => (
+            <li key={o.value} style={i < options.length - 1 ? { borderBottom: '2px solid #B4BBCC' } : undefined}>
               <button
                 type="button"
                 role="option"
                 aria-selected={o.value === value}
                 onClick={() => { setOpenList(false); onChange(o.value) }}
-                className="flex w-full flex-col items-start rounded px-s3 py-s2 text-left hover:bg-[#E6E9F2]"
+                className="flex w-full flex-col items-start rounded px-s3 py-[10px] text-left hover:bg-[#E6E9F2]"
               >
                 {o.title ? <OptionTitle title={o.title} /> : <span>{o.label}</span>}
               </button>
