@@ -40,6 +40,9 @@ export default function AboutPage() {
             <dt className="t-label fg-soft pt-[5px]">포스터</dt>
             <dd className="t-body fg">{EXHIBITION.poster.author} <span className="fg-soft whitespace-nowrap">({EXHIBITION.poster.studentId}, {EXHIBITION.poster.major})</span></dd>
           </dl>
+          <a href="https://dah-hallym.vercel.app/" target="_blank" rel="noreferrer" className="glass btn-soft t-small fg self-start">
+            디지털인문예술전공 사이트
+          </a>
         </div>
       </div>
       <Lightbox src={zoom ? EXHIBITION.finalPoster.src : null} alt="2026-2 디지털인문예술전공 프로젝트 전시회 포스터" onClose={() => setZoom(false)} />
