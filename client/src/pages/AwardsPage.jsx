@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom'
 import Page from '../components/Page'
 import WorkCard from '../components/works/WorkCard'
+import TitleText from '../components/works/TitleText'
 import { useExhibition } from '../data/useExhibition'
 import { awardsApi, tokenStore } from '../data/source'
 import { UNAUTHORIZED_EVENT } from '../data/token'
@@ -220,11 +221,30 @@ function Slot({ item, works, byId, used, open, onPick, onRemove }) {
           label="작품"
           value=""
           disabled={!subjectOk}
-          options={choices.map(w => ({ value: w.id, label: w.title, sub: w.author }))}
+          options={choices.map(w => ({ value: w.id, label: w.title, title: w.title }))}
           onChange={id => { onPick(id); setSubject('') }}
         />
       </div>
     </li>
+  )
+}
+
+// 작품 이름만 보여 준다(팀명 없음). 한국어 구절 단위로 줄을 바꾸고(낱말 중간에서 끊지 않음),
+// 긴 제목은 글자 크기를 11px까지 줄이고 3줄까지만 보여 준다. 짧은 제목은 14px 그대로.
+function OptionTitle({ title }) {
+  const len = title.replace(/\s/g, '').length
+  const size = Math.max(11, Math.min(14, 14 - Math.max(0, len - 16) * 0.1))
+  return (
+    <span
+      className="block w-full"
+      style={{
+        fontSize: `${size}px`, lineHeight: 1.4, wordBreak: 'keep-all', overflowWrap: 'normal',
+        display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3, overflow: 'hidden',
+      }}
+      title={title}
+    >
+      <TitleText title={title} />
+    </span>
   )
 }
 
@@ -303,8 +323,7 @@ function Picker({ label, value, options, onChange, disabled }) {
                 onClick={() => { setOpenList(false); onChange(o.value) }}
                 className="flex w-full flex-col items-start rounded px-s3 py-s2 text-left hover:bg-[#E6E9F2]"
               >
-                <span>{o.label}</span>
-                {o.sub && <span style={{ color: '#5B6275' }}>{o.sub}</span>}
+                {o.title ? <OptionTitle title={o.title} /> : <span>{o.label}</span>}
               </button>
             </li>
           ))}
