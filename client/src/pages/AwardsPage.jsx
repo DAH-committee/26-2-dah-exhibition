@@ -1,19 +1,78 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Page from '../components/Page'
 import WorkCard from '../components/works/WorkCard'
 import { useExhibition } from '../data/useExhibition'
+import { awardsApi, tokenStore } from '../data/source'
+import { UNAUTHORIZED_EVENT } from '../data/token'
+
+// 시상 결과는 서버에서 실시간으로 받는다(작품과 포스터는 정적 데이터).
+// 비밀번호를 넣으면 시상식 진행 화면: 자리마다 과목을 고르고 작품을 고르면 바로 등록되고 포스터와 작품 링크가 뜬다.
+// 과목당 1개, 자율과 디지털 디자인 2는 2개까지(서버의 courseLimits와 같음).
+const POLL_MS = 10 * 1000
+const EMPTY = { excellenceSlots: 0, courseLimits: {}, grand: null, excellence: [] }
 
 export default function AwardsPage() {
-  const { awards, works } = useExhibition()
-  const byId = id => works.find(w => w.id === String(id))
-  const grand = awards.grand?.workId ? byId(awards.grand.workId) : null
-  const excellence = awards.excellence.map(a => (a?.workId ? byId(a.workId) : null)).filter(Boolean)
+  const { works, subjects } = useExhibition()
+  const [awards, setAwards] = useState(null)
+  const [editing, setEditing] = useState(() => Boolean(tokenStore.get()))
+  const [error, setError] = useState('')
+  const busy = useRef(false)
+
+  const load = useCallback(async () => {
+    if (busy.current) return
+    try {
+      setAwards(await awardsApi.get())
+    } catch {
+      /* 다음 주기에 다시 시도 */
+    }
+  }, [])
+
+  useEffect(() => {
+    load()
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, POLL_MS)
+    const onVis = () => { if (document.visibilityState === 'visible') load() }
+    document.addEventListener('visibilitychange', onVis)
+    const onUnauth = () => { tokenStore.clear(); setEditing(false) }
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauth)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); window.removeEventListener(UNAUTHORIZED_EVENT, onUnauth) }
+  }, [load])
+
+  const a = awards ?? EMPTY
+  const byId = useMemo(() => new Map(works.map(w => [w.id, w])), [works])
+  const grand = a.grand ? byId.get(a.grand.workId) : null
+  const excellence = a.excellence.map(x => (x ? byId.get(x.workId) : null)).filter(Boolean)
   const announced = Boolean(grand || excellence.length)
+
+  const run = async fn => {
+    busy.current = true
+    setError('')
+    try {
+      setAwards(await fn())
+    } catch (e) {
+      setError(e?.message || '저장하지 못했습니다')
+      load()
+    } finally {
+      busy.current = false
+    }
+  }
 
   return (
     <Page title="Awards" className="pb-s10">
       <div className="page-x flex min-h-[100svh] flex-col justify-center gap-s7 py-[calc(var(--top-bar)+24px)]">
         <h1 className="t-page-title fg">Awards</h1>
-        {announced ? (
+        {editing ? (
+          <AwardEditor
+            awards={a}
+            works={works}
+            subjects={subjects}
+            byId={byId}
+            error={error}
+            onSet={(rank, slot, workId) => run(() => awardsApi.set({ rank, slot, workId }))}
+            onRemove={id => run(() => awardsApi.remove(id))}
+            onSlots={n => run(async () => { await awardsApi.setSlots(n); return awardsApi.get() })}
+            onLock={() => { tokenStore.clear(); setEditing(false) }}
+          />
+        ) : announced ? (
           <>
             {grand && (
               <section className="flex flex-col gap-s4">
@@ -41,12 +100,179 @@ export default function AwardsPage() {
               </div>
               <div className="flex flex-col gap-s1">
                 <dt className="t-label fg-soft">우수상</dt>
-                <dd className="t-date fg">{awards.excellenceSlots}</dd>
+                <dd className="t-date fg">{awards ? a.excellenceSlots : 13}</dd>
               </div>
             </dl>
           </div>
         )}
+        {!editing && <PinForm onOk={() => setEditing(true)} />}
       </div>
     </Page>
+  )
+}
+
+function PinForm({ onOk }) {
+  const [pin, setPin] = useState('')
+  const [msg, setMsg] = useState('')
+  const [sending, setSending] = useState(false)
+  const submit = async e => {
+    e.preventDefault()
+    if (!pin.trim() || sending) return
+    setSending(true)
+    setMsg('')
+    try {
+      const r = await awardsApi.pin(pin.trim())
+      tokenStore.set(r.token, r.user)
+      setPin('')
+      onOk()
+    } catch (err) {
+      setMsg(err?.message || '확인하지 못했습니다')
+    } finally {
+      setSending(false)
+    }
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-wrap items-center gap-s2 self-start">
+      <input
+        type="password"
+        inputMode="numeric"
+        autoComplete="off"
+        value={pin}
+        onChange={e => setPin(e.target.value)}
+        placeholder="비밀번호"
+        aria-label="시상 진행 비밀번호"
+        className="glass t-small fg w-[132px] rounded px-s3 py-s2 outline-none placeholder:text-current placeholder:opacity-50"
+      />
+      <button type="submit" className="glass btn-soft t-small fg" disabled={sending}>{sending ? '확인 중' : '확인'}</button>
+      {msg && <span className="t-small fg-soft">{msg}</span>}
+    </form>
+  )
+}
+
+function AwardEditor({ awards, works, subjects, byId, error, onSet, onRemove, onSlots, onLock }) {
+  const limits = awards.courseLimits || {}
+  const limitOf = id => Number(limits[id]) || 1
+  const taken = [awards.grand, ...awards.excellence].filter(Boolean)
+  const used = new Set(taken.map(x => x.workId))
+  const countBy = taken.reduce((m, x) => {
+    const w = byId.get(x.workId)
+    const s = w?.subjectId ?? x.subjectId
+    m.set(s, (m.get(s) || 0) + 1)
+    return m
+  }, new Map())
+  const open = subjects.filter(s => works.some(w => w.subjectId === s.id && !used.has(w.id)) && (countBy.get(s.id) || 0) < limitOf(s.id))
+  const slotProps = { works, byId, used, open, limitOf, countBy }
+
+  return (
+    <div className="flex flex-col gap-s7">
+      <div className="flex flex-wrap items-center gap-s3">
+        <p className="t-label fg-soft">시상 진행 중</p>
+        <div className="flex items-center gap-s2">
+          <span className="t-small fg">우수상 {awards.excellenceSlots}자리</span>
+          <button type="button" className="glass btn-soft t-small fg" onClick={() => onSlots(Math.max(0, awards.excellenceSlots - 1))} aria-label="우수상 자리 줄이기">−</button>
+          <button type="button" className="glass btn-soft t-small fg" onClick={() => onSlots(awards.excellenceSlots + 1)} aria-label="우수상 자리 늘리기">+</button>
+        </div>
+        <button type="button" className="glass btn-soft t-small fg" onClick={onLock}>진행 끝내기</button>
+        {error && <span className="t-small fg">{error}</span>}
+      </div>
+      <section className="flex flex-col gap-s4">
+        <h2 className="t-heading fg">최우수상</h2>
+        <ul className="grid grid-cols-2 gap-s4 md:grid-cols-4 xl:grid-cols-5">
+          <Slot item={awards.grand} onPick={id => onSet('grand', 0, id)} onRemove={onRemove} {...slotProps} />
+        </ul>
+      </section>
+      <section className="flex flex-col gap-s4">
+        <h2 className="t-heading fg">우수상</h2>
+        <ul className="grid grid-cols-2 gap-s4 md:grid-cols-4 xl:grid-cols-5">
+          {awards.excellence.map((item, i) => (
+            <Slot key={item ? `w${item.workId}` : `e${i}`} item={item} onPick={id => onSet('excellence', i, id)} onRemove={onRemove} {...slotProps} />
+          ))}
+        </ul>
+      </section>
+    </div>
+  )
+}
+
+function Slot({ item, works, byId, used, open, onPick, onRemove }) {
+  const [subject, setSubject] = useState('')
+  if (item) {
+    const w = byId.get(item.workId)
+    return (
+      <li className="flex flex-col gap-s2">
+        <ul className="contents">{w ? <WorkCard work={w} /> : <li className="glass t-small fg-soft p-s4">작품 {item.workId}</li>}</ul>
+        <button type="button" className="glass btn-soft t-small fg self-start" onClick={() => onRemove(item.id)}>취소</button>
+      </li>
+    )
+  }
+  const subjectOk = open.some(s => s.id === subject)
+  const choices = subjectOk ? works.filter(w => w.subjectId === subject && !used.has(w.id)).sort((x, y) => x.title.localeCompare(y.title, 'ko')) : []
+  return (
+    <li className="glass flex flex-col gap-s3 p-s3">
+      <div className="flex flex-col justify-center gap-s3 rounded bg-night/30 p-s3" style={{ aspectRatio: '1 / 1.414' }}>
+        <Picker
+          label="과목"
+          value={subjectOk ? subject : ''}
+          options={open.map(s => ({ value: s.id, label: s.name }))}
+          onChange={setSubject}
+        />
+        <Picker
+          label="작품"
+          value=""
+          disabled={!subjectOk}
+          options={choices.map(w => ({ value: w.id, label: w.title, sub: w.author }))}
+          onChange={id => { onPick(id); setSubject('') }}
+        />
+      </div>
+    </li>
+  )
+}
+
+// 시스템 드롭다운 대신 쓰는 목록 선택
+function Picker({ label, value, options, onChange, disabled }) {
+  const [openList, setOpenList] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!openList) return undefined
+    const close = e => { if (ref.current && !ref.current.contains(e.target)) setOpenList(false) }
+    // 사이트 전체의 Esc(한 단계 위로 이동)보다 먼저 받아 목록만 닫는다
+    const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setOpenList(false) } }
+    document.addEventListener('pointerdown', close)
+    window.addEventListener('keydown', esc, true)
+    return () => { document.removeEventListener('pointerdown', close); window.removeEventListener('keydown', esc, true) }
+  }, [openList])
+  const current = options.find(o => o.value === value)
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpenList(v => !v)}
+        className={`glass t-small fg flex w-full items-center justify-between gap-s2 rounded px-s3 py-s2 text-left ${disabled ? 'opacity-40' : ''}`}
+        aria-haspopup="listbox"
+        aria-expanded={openList}
+      >
+        <span className="lines-1">{current ? current.label : `${label} 선택`}</span>
+        <span aria-hidden="true" className="fg-soft">{openList ? '▴' : '▾'}</span>
+      </button>
+      {openList && (
+        <ul role="listbox" className="glass absolute left-0 right-0 z-30 mt-s1 max-h-[260px] overflow-auto rounded p-s1 shadow-lg" style={{ backdropFilter: 'blur(18px)' }}>
+          {options.length === 0 && <li className="t-small fg-soft px-s3 py-s2">고를 수 있는 항목 없음</li>}
+          {options.map(o => (
+            <li key={o.value}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={o.value === value}
+                onClick={() => { setOpenList(false); onChange(o.value) }}
+                className="t-small fg flex w-full flex-col items-start rounded px-s3 py-s2 text-left hover:bg-white/20"
+              >
+                <span>{o.label}</span>
+                {o.sub && <span className="fg-soft">{o.sub}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }

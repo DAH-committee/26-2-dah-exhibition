@@ -145,6 +145,33 @@ export const api = IS_STATIC
   ? Object.fromEntries(Object.keys(liveApi).map(key => [key, async (...args) => (await demoApi())[key](...args)]))
   : liveApi
 
+// ── 시상 (정적 모드에서도 서버와 직접 통신) ─────────────────────
+// 작품과 사진은 저장소의 정적 파일을 쓰고, 시상 결과만 서버에서 받아 실시간으로 보여 준다.
+// 시상식 진행자는 숫자 비밀번호로 받은 토큰으로 수상작을 등록하고 취소한다.
+export function readLiveAwards(raw) {
+  const a = raw?.awards ?? raw ?? {}
+  const slots = Math.max(0, Number(a.excellenceSlots) || 0)
+  const ex = Array.isArray(a.excellence) ? a.excellence : []
+  const pick = x => (x ? { id: x.id, workId: String(x.workId), subjectId: x.subjectId } : null)
+  return {
+    excellenceSlots: slots,
+    courseLimits: a.courseLimits && typeof a.courseLimits === 'object' ? a.courseLimits : {},
+    grand: pick(a.grand),
+    excellence: Array.from({ length: slots }, (_, i) => pick(ex[i])),
+  }
+}
+
+export const awardsApi = {
+  get: () => request('/exhibition-site/data', { query: { semester: SEMESTER } }).then(readLiveAwards),
+  pin: pin => request('/exhibition-site/admin/pin', { method: 'POST', body: { pin } }),
+  // slot은 서버 기준(0부터)
+  set: ({ rank, slot, workId }) =>
+    request('/exhibition-site/admin/awards', { method: 'PUT', body: { semester: SEMESTER, rank, slot: rank === 'grand' ? 0 : slot, workId } }).then(readLiveAwards),
+  remove: id =>
+    request(`/exhibition-site/admin/awards/${encodeURIComponent(id)}`, { method: 'DELETE', query: { semester: SEMESTER } }).then(readLiveAwards),
+  setSlots: n => request('/exhibition-site/admin/settings', { method: 'PUT', body: { semester: SEMESTER, excellenceSlots: n } }),
+}
+
 // ── 정규화 ────────────────────────────────────────────────────
 // API 응답을 화면이 기대하는 형태로 맞춘다. 누락된 필드는 안전한 기본값으로 채운다.
 
