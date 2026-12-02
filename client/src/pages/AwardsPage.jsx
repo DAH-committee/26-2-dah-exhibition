@@ -70,7 +70,6 @@ export default function AwardsPage() {
             error={error}
             onSet={(rank, slot, workId) => run(() => awardsApi.set({ rank, slot, workId }))}
             onRemove={id => run(() => awardsApi.remove(id))}
-            onSlots={n => run(async () => { await awardsApi.setSlots(n); return awardsApi.get() })}
             onLock={() => { tokenStore.clear(); setEditing(false) }}
           />
         ) : announced ? (
@@ -150,7 +149,7 @@ function PinForm({ onOk }) {
   )
 }
 
-function AwardEditor({ awards, works, subjects, byId, error, onSet, onRemove, onSlots, onLock }) {
+function AwardEditor({ awards, works, subjects, byId, error, onSet, onRemove, onLock }) {
   const limits = awards.courseLimits || {}
   const limitOf = id => Number(limits[id]) || 1
   const taken = [awards.grand, ...awards.excellence].filter(Boolean)
@@ -168,11 +167,6 @@ function AwardEditor({ awards, works, subjects, byId, error, onSet, onRemove, on
     <div className="flex flex-col gap-s7">
       <div className="flex flex-wrap items-center gap-s3">
         <p className="t-label fg-soft">시상 진행 중</p>
-        <div className="flex items-center gap-s2">
-          <span className="t-small fg">우수상 {awards.excellenceSlots}자리</span>
-          <button type="button" className="glass btn-soft t-small fg" onClick={() => onSlots(Math.max(0, awards.excellenceSlots - 1))} aria-label="우수상 자리 줄이기">−</button>
-          <button type="button" className="glass btn-soft t-small fg" onClick={() => onSlots(awards.excellenceSlots + 1)} aria-label="우수상 자리 늘리기">+</button>
-        </div>
         <button type="button" className="glass btn-soft t-small fg" onClick={onLock}>진행 끝내기</button>
         {error && <span className="t-small fg">{error}</span>}
       </div>
