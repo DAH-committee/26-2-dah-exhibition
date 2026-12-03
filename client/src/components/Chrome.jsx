@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { X } from 'lucide-react'
+import { readReturn, clearReturn } from '../nav/returnTo'
 import SkyLink from './SkyLink'
 import { useSky } from '../sky/SkyProvider'
 import { useExhibition } from '../data/useExhibition'
@@ -45,9 +46,12 @@ export default function Chrome() {
   const { works } = useExhibition()
   const detailId = detail ? location.pathname.split('/')[2] : null
   const detailSubject = detailId ? works.find(w => String(w.id) === detailId)?.subjectId : null
-  const backPath = detailSubject ? `/works?subject=${encodeURIComponent(detailSubject)}` : '/works'
+  const ret = detailId ? readReturn() : null
+  const backPath = ret && ret.workId === detailId ? ret.path : detailSubject ? `/works?subject=${encodeURIComponent(detailSubject)}` : '/works'
 
   useEffect(() => { setOpen(false) }, [location.pathname])
+  // Awards와 작품 상세 밖으로 나가면 돌아갈 화면 기억을 지운다
+  useEffect(() => { if (!detail && location.pathname !== '/awards') clearReturn() }, [detail, location.pathname])
   useEffect(() => {
     if (!open) return undefined
     const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false) } }

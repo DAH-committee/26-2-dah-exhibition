@@ -6,6 +6,7 @@ import TitleText from '../components/works/TitleText'
 import { useExhibition } from '../data/useExhibition'
 import { awardsApi, tokenStore } from '../data/source'
 import { UNAUTHORIZED_EVENT } from '../data/token'
+import { saveReturn, readReturn, clearReturn } from '../nav/returnTo'
 
 // 시상 결과는 서버에서 실시간으로 받는다(작품과 포스터는 정적 데이터).
 // 비밀번호를 넣으면 시상식 진행 화면: 자리마다 과목을 고르고 작품을 고르면 바로 등록되고 포스터와 작품 링크가 뜬다.
@@ -39,6 +40,30 @@ export default function AwardsPage() {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); window.removeEventListener(UNAUTHORIZED_EVENT, onUnauth) }
   }, [load])
 
+  // 작품 상세에서 돌아오면 떠날 때의 스크롤 위치로 되돌린다(결과가 늦게 그려지므로 높이가 찰 때까지 잠깐 기다림)
+  useEffect(() => {
+    const ret = readReturn()
+    if (!ret || ret.path !== '/awards') return
+    if (!ret.scroll) { clearReturn(); return }
+    // 장면 전환 중에는 스크롤이 막혀 있으므로 위치가 실제로 자리 잡을 때까지 반복해서 맞춘다(최대 8초)
+    let tries = 0
+    let held = 0
+    const t = setInterval(() => {
+      tries += 1
+      const scroller = document.getElementById('scroller')
+      if (scroller) {
+        const target = Math.min(ret.scroll, scroller.scrollHeight - scroller.clientHeight)
+        if (Math.abs(scroller.scrollTop - target) > 2) { scroller.scrollTo(0, target); held = 0 } else held += 1
+      }
+      if (held >= 8 || tries > 80) { clearInterval(t); const now = readReturn(); if (now && now.workId === ret.workId && now.scroll === ret.scroll) clearReturn() }
+    }, 100)
+    return () => clearInterval(t)
+  }, [])
+  const rememberOpen = e => {
+    const link = e.target.closest?.('a[href^="/works/"]')
+    if (link) saveReturn('/awards', link.getAttribute('href').split('/')[2])
+  }
+
   const a = awards ?? EMPTY
   const byId = useMemo(() => new Map(works.map(w => [w.id, w])), [works])
   const grand = a.grand ? byId.get(a.grand.workId) : null
@@ -60,7 +85,7 @@ export default function AwardsPage() {
 
   return (
     <Page title="Awards" className="pb-s10">
-      <div className="page-x flex min-h-[100svh] flex-col justify-center gap-s7 py-[calc(var(--top-bar)+24px)]">
+      <div onClickCapture={rememberOpen} className="page-x flex min-h-[100svh] flex-col justify-center gap-s7 py-[calc(var(--top-bar)+24px)]">
         <h1 className="t-page-title fg">Awards</h1>
         {editing ? (
           <AwardEditor
