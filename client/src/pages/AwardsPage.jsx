@@ -10,7 +10,7 @@ import { saveReturn, readReturn, clearReturn } from '../nav/returnTo'
 
 // 시상 결과는 서버에서 실시간으로 받는다(작품과 포스터는 정적 데이터).
 // 비밀번호를 넣으면 시상식 진행 화면: 자리마다 과목을 고르고 작품을 고르면 바로 등록되고 포스터와 작품 링크가 뜬다.
-// 과목당 1개, 자율과 디지털 디자인 2는 2개까지(서버의 courseLimits와 같음).
+// 과목별 수상 개수 제한 없음. 작품이 남아 있는 과목은 모두 고를 수 있다.
 const POLL_MS = 10 * 1000
 const EMPTY = { excellenceSlots: 0, courseLimits: {}, grand: null, excellence: [] }
 
@@ -178,7 +178,7 @@ function PinForm({ onOk }) {
 
 function AwardEditor({ awards, works, subjects, byId, error, onSet, onRemove, onSlots, onLock }) {
   const limits = awards.courseLimits || {}
-  const limitOf = id => Number(limits[id]) || 1
+  const limitOf = () => Infinity
   const taken = [awards.grand, ...awards.excellence].filter(Boolean)
   const used = new Set(taken.map(x => x.workId))
   const countBy = taken.reduce((m, x) => {
@@ -187,7 +187,7 @@ function AwardEditor({ awards, works, subjects, byId, error, onSet, onRemove, on
     m.set(s, (m.get(s) || 0) + 1)
     return m
   }, new Map())
-  const open = subjects.filter(s => works.some(w => w.subjectId === s.id && !used.has(w.id)) && (countBy.get(s.id) || 0) < limitOf(s.id))
+  const open = subjects.filter(s => works.some(w => w.subjectId === s.id && !used.has(w.id)))
   const slotProps = { works, byId, used, open, limitOf, countBy }
 
   return (
